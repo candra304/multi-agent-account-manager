@@ -1,8 +1,6 @@
 name: Build Sync Server Docker
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version_tag:
@@ -51,7 +49,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/ldjx7/diehao-sync-server
+          images: ghcr.io/candra304/candra-agent-manager-sync-server
           tags: |
             type=ref,event=tag
             type=semver,pattern={{version}}

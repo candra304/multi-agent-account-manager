@@ -1,10 +1,6 @@
 name: Sync Sponsors README
 
 on:
-  repository_dispatch:
-    types: [sponsors-updated]
-  schedule:
-    - cron: "5 0 * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,8 +19,8 @@ jobs:
 
       - name: Fetch and update README sponsors block
         env:
-          SPONSORS_README_URL: ${{ vars.DIEHAO_SPONSORS_README_URL || 'https://ldjx7.dpdns.org/v1/sponsors/readme.md' }}
-          SPONSORS_README_EN_URL: ${{ vars.DIEHAO_SPONSORS_README_EN_URL || '' }}
+          SPONSORS_README_URL: ''
+          SPONSORS_README_EN_URL: ''
         run: |
           python3 - <<'PY'
           import os, pathlib, re, sys, urllib.request
