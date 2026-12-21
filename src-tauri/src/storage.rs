@@ -262,7 +262,9 @@ fn default_reply_sound_volume() -> u8 {
 }
 
 fn default_translation_engine() -> String {
-  "free".to_string()
+  // CANDRA clean fork: default to the user's own AI account. The free
+  // Google Translate endpoint is explicit opt-in only in Settings.
+  "muse_side_chat".to_string()
 }
 
 fn default_translation_target_lang() -> String {
@@ -813,7 +815,7 @@ impl Default for AppSettings {
     Self {
       minimize_to_tray: true,
       prevent_sleep: false,
-      telemetry_enabled: true,
+      telemetry_enabled: false,
       global_shortcut: default_global_shortcut(),
       ui_zoom_percent: default_ui_zoom_percent(),
       download_directory: None,

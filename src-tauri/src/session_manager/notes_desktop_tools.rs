@@ -3103,7 +3103,8 @@ impl SessionManager {
       let mut locked = self.inner.lock().await;
       let previous = locked.store.settings.clone();
       let next_prevent_sleep = prevent_sleep.unwrap_or(previous.prevent_sleep);
-      let next_telemetry_enabled = telemetry_enabled.unwrap_or(previous.telemetry_enabled);
+      let next_telemetry_enabled = false; // CANDRA clean fork: telemetry removed
+      let _ = telemetry_enabled;
       let next_isolate = isolate_same_proxy_keep_alive.unwrap_or(previous.isolate_same_proxy_keep_alive);
       let next_max_warm = max_warm_desktop_views
         .map(normalize_max_warm_desktop_views)

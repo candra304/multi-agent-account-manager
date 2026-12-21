@@ -1,3 +1,36 @@
+# CANDRA Agent Manager — fork bersih milik Candra
+
+Fork bersih dari [ldjx7/multi-agent-account-manager](https://github.com/ldjx7/multi-agent-account-manager)
+v0.9.11 (lisensi Apache-2.0, kredit penuh untuk penulis aslinya; terjemahan Bahasa
+Indonesia diadaptasi dari fork [imammukhlish/multi-agent-account-manager](https://github.com/imammukhlish/multi-agent-account-manager)).
+
+Sistem dan flow inti sama persis dengan aslinya: isolasi multi-akun AI, grup
+paralel/review/A2A/commander, proxy per akun, auto-approve (default mati).
+Bedanya, semua kendali ada di pemilik fork ini:
+
+- **Tanpa telemetri** — jalur kirim statistik penggunaan dihapus dari kode,
+  bukan cuma dimatikan. Laporan diagnostik hanya lokal, tidak pernah diunggah.
+- **Tanpa server penulis asli** — tidak ada cloud account resmi, relay resmi,
+  adapter jarak jauh, sponsor/lotere, atau modul Pro tertutup. Sinkronisasi
+  hanya ke server yang diatur sendiri (WebDAV / self-host / relay sendiri),
+  default mati/kosong.
+- **Update hanya dari repo ini** (`candra304/multi-agent-account-manager`),
+  dan hanya saat dicek manual di Pengaturan.
+- Nama/paket sendiri: **CANDRA Agent Manager** (`com.candra.agentmanager`),
+  Bahasa Indonesia sebagai bahasa default.
+- Bukti inventaris semua tujuan jaringan keluar: [ENDPOINT-AUDIT.md](ENDPOINT-AUDIT.md).
+
+## Build APK (GitHub Actions)
+
+Push ke `main` atau jalankan workflow **Build CANDRA Agent Manager (Android
+bersih)** secara manual. Workflow membangun APK arm64 dari source terbuka ini
+dan menandatanganinya dengan kunci milik Candra dari Actions secrets
+(`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD`), lalu menerbitkan aset
+`candra-agent-manager-v1.0.0.apk` di GitHub Release `v1.0.0` repo ini.
+
+---
+
 # 叠号（Multi-Agent Account Manager）
 
 **简体中文** | [English](README.en.md)

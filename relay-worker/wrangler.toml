@@ -2,9 +2,9 @@ name = "maam-sync-relay"
 main = "src/index.js"
 compatibility_date = "2026-01-01"
 
-routes = [
-  { pattern = "sync.ldjx7.qzz.io", custom_domain = true }
-]
+# CANDRA clean fork: deploy under your own Cloudflare account/domain.
+# No author domain is configured.
+workers_dev = true
 
 [[durable_objects.bindings]]
 name = "RELAY_DROPS"

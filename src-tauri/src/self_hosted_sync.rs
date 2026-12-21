@@ -22,18 +22,10 @@ use tokio_tungstenite::tungstenite::Message;
 use url::Url;
 
 const EVENT_SCOPE_DEFAULT: &str = "diehao-self-hosted-v1";
-const RAW_OFFICIAL_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
-  Some(v) => v,
-  None => "",
-};
-
+// CANDRA clean fork: there is no official/author server. Self-hosted sync
+// only ever talks to a server URL the user types in themselves.
 pub fn official_server_url() -> Option<String> {
-  let clean = RAW_OFFICIAL_SERVER_URL.trim().trim_end_matches('/');
-  if clean.starts_with("https://") || clean.starts_with("http://") {
-    Some(clean.to_string())
-  } else {
-    None
-  }
+  None
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

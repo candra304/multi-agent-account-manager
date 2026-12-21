@@ -1,22 +1,25 @@
 import { english } from "./locales/en";
+import { indonesian } from "./locales/id";
 
-export type AppLanguage = "zh-CN" | "en";
+export type AppLanguage = "id" | "zh-CN" | "en";
 
 const LANGUAGE_STORAGE_KEY = "maam_language";
 const translations: Readonly<Record<string, string>> = english;
+const translationsId: Readonly<Record<string, string>> = indonesian;
 
 function loadLanguage(): AppLanguage {
   try {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === "zh-CN" || saved === "en") return saved;
+    if (saved === "id" || saved === "zh-CN" || saved === "en") return saved;
   } catch {
   }
-  return /^zh(?:-|$)/i.test(navigator.language) ? "zh-CN" : "en";
+  // CANDRA clean fork: Bahasa Indonesia is the default UI language.
+  return "id";
 }
 
 let language = loadLanguage();
 document.documentElement.lang = language;
-document.title = language === "en" ? "Diehao · AI Account Manager" : "叠号";
+document.title = "CANDRA Agent Manager";
 
 export function getLanguage(): AppLanguage {
   return language;
@@ -25,7 +28,7 @@ export function getLanguage(): AppLanguage {
 export function setLanguage(next: AppLanguage): void {
   language = next;
   document.documentElement.lang = next;
-  document.title = next === "en" ? "Diehao · AI Account Manager" : "叠号";
+  document.title = "CANDRA Agent Manager";
   try {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
   } catch {
@@ -50,13 +53,22 @@ function interpolate(message: string, values: MessageValue[]): string {
   );
 }
 
+function lookup(source: string): string {
+  if (language === "id") {
+    if (Object.hasOwn(translationsId, source)) return translationsId[source];
+    if (Object.hasOwn(translations, source)) return translations[source];
+    return source;
+  }
+  if (language === "en" && Object.hasOwn(translations, source)) return translations[source];
+  return source;
+}
+
 export function t(source: string, ...values: MessageValue[]): string {
-  const message = language === "en" && Object.hasOwn(translations, source) ? translations[source] : source;
-  return interpolate(message, values);
+  return interpolate(lookup(source), values);
 }
 
 export function tHtml(source: string, ...values: MessageValue[]): string {
-  const message = language === "en" && Object.hasOwn(translations, source) ? escapeHtml(translations[source]) : source;
+  const message = language === "zh-CN" ? source : escapeHtml(lookup(source));
   return interpolate(message, values);
 }
 
@@ -516,10 +528,13 @@ const BACKEND_PATTERN_RULES: ReadonlyArray<readonly [RegExp, (...args: string[])
 ];
 
 export function tBackend(source: string): string {
-  if (language !== "en" || !source || !CJK_RE.test(source)) {
+  if (language === "zh-CN" || !source || !CJK_RE.test(source)) {
     return source;
   }
   const trimmed = source.trim();
+  if (language === "id" && Object.hasOwn(translationsId, trimmed)) {
+    return translationsId[trimmed];
+  }
   if (Object.hasOwn(translations, trimmed)) {
     return translations[trimmed];
   }

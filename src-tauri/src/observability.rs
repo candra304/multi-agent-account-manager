@@ -17,7 +17,7 @@ const MAX_RING_LINES: usize = 600;
 const MAX_LINE_CHARS: usize = 600;
 const MAX_FEATURE_MAP_KEYS: usize = 128;
 
-static TELEMETRY_ENABLED: AtomicBool = AtomicBool::new(true);
+static TELEMETRY_ENABLED: AtomicBool = AtomicBool::new(false);
 static STATE: OnceLock<ObservabilityState> = OnceLock::new();
 static PANIC_HOOK_ONCE: Once = Once::new();
 
@@ -564,25 +564,8 @@ pub fn is_valid_feature_name(raw: &str) -> bool {
       .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-pub fn record_feature(feature: &str) {
-  if !is_telemetry_enabled() {
-    return;
-  }
-  let clean = feature.trim();
-  if !is_valid_feature_name(clean) {
-    return;
-  }
-  let Some(st) = STATE.get() else {
-    return;
-  };
-  let Ok(mut map) = st.feature_counts.lock() else {
-    return;
-  };
-  if map.len() >= MAX_FEATURE_MAP_KEYS && !map.contains_key(clean) {
-    return;
-  }
-  let entry = map.entry(clean.to_string()).or_insert(0);
-  *entry = entry.saturating_add(1);
+pub fn record_feature(_feature: &str) {
+  // CANDRA clean fork: telemetry removed. Nothing is recorded or sent.
 }
 
 fn take_pending_features(st: &ObservabilityState) -> HashMap<String, u32> {
@@ -629,109 +612,24 @@ pub fn os_info_label() -> String {
 }
 
 pub async fn flush_telemetry_once(
-  base_url: &str,
-  access_token: Option<&str>,
-  is_pro: bool,
-  locale: &str,
+  _base_url: &str,
+  _access_token: Option<&str>,
+  _is_pro: bool,
+  _locale: &str,
 ) -> Result<usize, String> {
-  if !is_telemetry_enabled() {
-    return Ok(0);
-  }
-  let Some(st) = STATE.get() else {
-    return Ok(0);
-  };
-  let pending = take_pending_features(st);
-  let events: Vec<Value> = pending
-    .iter()
-    .map(|(feature, count)| json!({ "feature": feature, "count": count }))
-    .collect();
-  let count_len = events.len();
-  let clean_base = base_url.trim().trim_end_matches('/');
-  let url = format!("{clean_base}/v1/telemetry/batch");
-
-  let client = crate::platform::new_reqwest_client_builder_with_alpn(true)
-    .timeout(Duration::from_secs(8))
-    .build()
-    .map_err(|e| format!("创建遥测 HTTP 客户端失败: {e}"))?;
-
-  let mut req = client.post(&url).json(&json!({
-    "installId": st.install_id,
-    "platform": normalized_platform_name(),
-    "arch": std::env::consts::ARCH,
-    "osVersion": os_info_label(),
-    "appVersion": env!("CARGO_PKG_VERSION"),
-    "locale": locale,
-    "isPro": is_pro,
-    "events": events,
-  }));
-  if let Some(tok) = access_token.map(str::trim).filter(|s| !s.is_empty()) {
-    req = req.bearer_auth(tok);
-  }
-
-  match req.send().await {
-    Ok(resp) if resp.status().is_success() => Ok(count_len),
-    Ok(resp) => {
-      restore_pending_features(st, pending);
-      Err(format!("遥测上报 HTTP {}", resp.status().as_u16()))
-    }
-    Err(err) => {
-      restore_pending_features(st, pending);
-      Err(format!("遥测上报失败: {err}"))
-    }
-  }
+  // CANDRA clean fork: telemetry sending path removed entirely.
+  Ok(0)
 }
 
 pub async fn submit_diagnostic_report_to_server(
-  base_url: &str,
-  access_token: Option<&str>,
-  summary: &str,
-  meta: &Value,
-  logs: &str,
+  _base_url: &str,
+  _access_token: Option<&str>,
+  _summary: &str,
+  _meta: &Value,
+  _logs: &str,
 ) -> Result<String, String> {
-  let clean_base = base_url.trim().trim_end_matches('/');
-  let url = format!("{clean_base}/v1/diagnostics/report");
-
-  let client = crate::platform::new_reqwest_client_builder_with_alpn(true)
-    .timeout(Duration::from_secs(15))
-    .build()
-    .map_err(|e| format!("创建日志上报 HTTP 客户端失败: {e}"))?;
-
-  let clean_summary = sanitize_diagnostic_text(summary);
-  let clean_logs = sanitize_diagnostic_text(logs);
-  let mut req = client.post(&url).json(&json!({
-    "installId": get_install_id(),
-    "platform": normalized_platform_name(),
-    "appVersion": env!("CARGO_PKG_VERSION"),
-    "osInfo": os_info_label(),
-    "summary": clean_summary.chars().take(500).collect::<String>(),
-    "meta": meta,
-    "logs": clean_logs,
-  }));
-  if let Some(tok) = access_token.map(str::trim).filter(|s| !s.is_empty()) {
-    req = req.bearer_auth(tok);
-  }
-
-  let resp = req.send().await.map_err(|e| format!("日志上报网络失败: {e}"))?;
-  let status = resp.status();
-  let body_text = resp.text().await.unwrap_or_default();
-  if !status.is_success() {
-    let msg = serde_json::from_str::<Value>(&body_text)
-      .ok()
-      .and_then(|v| v.get("message").and_then(|m| m.as_str()).map(ToString::to_string))
-      .unwrap_or_else(|| format!("HTTP {}", status.as_u16()));
-    return Err(format!("日志上报失败: {msg}"));
-  }
-
-  let parsed: Value = serde_json::from_str(&body_text)
-    .map_err(|_| "日志上报响应格式异常".to_string())?;
-  let report_id = parsed
-    .get("reportId")
-    .and_then(|v| v.as_str())
-    .map(str::trim)
-    .filter(|s| !s.is_empty())
-    .ok_or_else(|| "服务端未返回工单号".to_string())?
-    .to_string();
-  Ok(report_id)
+  // CANDRA clean fork: diagnostics are local-only, never uploaded.
+  Err("Pengiriman laporan diagnostik dinonaktifkan di versi bersih Candra. Gunakan ekspor lokal.".to_string())
 }
 
 #[cfg(test)]
@@ -804,9 +702,10 @@ paths /Users/ldjx/Library/Application Support /home/bob/data C:\\Users\\Administ
     assert_eq!(taken.get("chat.direct.send"), Some(&3));
     assert!(st.feature_counts.lock().unwrap().is_empty());
 
-    TELEMETRY_ENABLED.store(true, Ordering::Relaxed);
+    TELEMETRY_ENABLED.store(false, Ordering::Relaxed);
     restore_pending_features(&st, taken);
-    assert_eq!(st.feature_counts.lock().unwrap().get("chat.direct.send"), Some(&3));
+    // CANDRA clean fork: telemetry is removed, counts are never restored/sent.
+    assert!(st.feature_counts.lock().unwrap().is_empty());
 
     let _ = fs::remove_dir_all(&dir);
   }

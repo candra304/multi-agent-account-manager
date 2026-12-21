@@ -3157,6 +3157,9 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         })
       }
       "search" => {
+        // CANDRA clean fork: DuckDuckGo search disabled so agent queries
+        // are not sent to a third-party search engine.
+        return Err("Pencarian web DuckDuckGo dinonaktifkan di versi bersih Candra.".to_string());
         let query = args
           .get("query")
           .and_then(|v| v.as_str())

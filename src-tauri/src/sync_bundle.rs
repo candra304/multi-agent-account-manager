@@ -35,10 +35,9 @@ pub const MAX_SYNC_BODY_BYTES: usize = 128 * 1024 * 1024;
 const SYNC_BUNDLE_GZIP_THRESHOLD_BYTES: usize = 8 * 1024 * 1024;
 const MAX_SYNC_DECOMPRESSED_BYTES: usize = 256 * 1024 * 1024;
 pub const MAX_RELAY_BODY_BYTES: usize = 2 * 1024 * 1024;
-pub const OFFICIAL_RELAY_URL: &str = match option_env!("MAAM_RELAY_URL") {
-  Some(v) => v,
-  None => "",
-};
+// CANDRA clean fork: no author relay. Relay sync requires a relay URL
+// the user configures themselves.
+pub const OFFICIAL_RELAY_URL: &str = "";
 type _HmacCheck = Hmac<Sha256>;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -2628,7 +2627,7 @@ mod tests {
     assert!(normalize_cloudflare_slot_target("https://sync.example.workers.dev", "bad/slot", "12345678").is_err());
 
     assert_eq!(
-      normalize_github_gist_id("https://gist.github.com/ldjx7/0123456789abcdef0123456789abcdef")
+      normalize_github_gist_id("https://gist.github.com/candra304/0123456789abcdef0123456789abcdef")
         .unwrap()
         .as_deref(),
       Some("0123456789abcdef0123456789abcdef")

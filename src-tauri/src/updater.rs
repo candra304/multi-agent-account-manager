@@ -7,15 +7,13 @@ use tauri::Emitter;
 use url::Url;
 
 const LATEST_MANIFEST_URL: &str =
-  "https://github.com/ldjx7/multi-agent-account-manager/releases/latest/download/latest.json";
+  "https://github.com/candra304/multi-agent-account-manager/releases/latest/download/latest.json";
 const GITHUB_LATEST_API_URL: &str =
-  "https://api.github.com/repos/ldjx7/multi-agent-account-manager/releases/latest";
+  "https://api.github.com/repos/candra304/multi-agent-account-manager/releases/latest";
 const RELEASES_PAGE_URL: &str =
-  "https://github.com/ldjx7/multi-agent-account-manager/releases";
-const RAW_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
-  Some(v) => v,
-  None => "",
-};
+  "https://github.com/candra304/multi-agent-account-manager/releases";
+// CANDRA clean fork: updates only from the candra304 GitHub fork.
+const RAW_SERVER_URL: &str = "";
 
 fn is_allowed_http_loopback(url: &Url) -> bool {
   url.scheme() == "http"
@@ -1002,10 +1000,10 @@ pub async fn open_external_url(app: &AppHandle, raw_url: &str) -> Result<(), Str
 }
 
 const COMMUNITY_QR_JSON_URL: &str =
-  "https://raw.githubusercontent.com/ldjx7/multi-agent-account-manager/main/community.json";
+  "";
 const COMMUNITY_DISCUSSIONS_URL: &str =
-  "https://github.com/ldjx7/multi-agent-account-manager/discussions";
-const COMMUNITY_TELEGRAM_URL: &str = "https://t.me/+MvesIGdQFGxiODk9";
+  "https://github.com/candra304/multi-agent-account-manager/discussions";
+const COMMUNITY_TELEGRAM_URL: &str = "";
 const MAX_QR_IMAGE_BYTES: usize = 2 * 1024 * 1024;
 static COMMUNITY_QR_CACHE: tokio::sync::OnceCell<
   tokio::sync::Mutex<Option<(std::time::Instant, CommunityQrInfo)>>,
@@ -1048,16 +1046,16 @@ struct RemoteCommunityConfig {
 
 fn fallback_community_qr() -> CommunityQrInfo {
   CommunityQrInfo {
-    title: "加入「叠号」AI交流群".to_string(),
-    subtitle: "问题反馈 · 许愿新 AI 平台适配 · 交流多账号玩法".to_string(),
+    title: "CANDRA Agent Manager".to_string(),
+    subtitle: "Fork bersih milik Candra — tanpa telemetri, tanpa server penulis asli.".to_string(),
     qr_data_url: None,
     wechat_qr_data_url: None,
     qr2_data_url: None,
     wechat_qr2_data_url: None,
-    wechat_id: "550964438".to_string(),
-    qq_group2: "1138663613".to_string(),
+    wechat_id: "".to_string(),
+    qq_group2: "".to_string(),
     telegram_url: COMMUNITY_TELEGRAM_URL.to_string(),
-    group_tip: "1/2群已满可加3群：QQ 3群 1138663613，或扫码加入微信 3群 / 添加作者 QQ 550964438 或个人微信。".to_string(),
+    group_tip: "Semua kendali ada di pemilik fork: github.com/candra304/multi-agent-account-manager".to_string(),
     github_url: COMMUNITY_DISCUSSIONS_URL.to_string(),
     updated_at: None,
     source: "fallback".to_string(),
@@ -1191,30 +1189,13 @@ async fn load_remote_community_qr() -> Result<CommunityQrInfo, String> {
   Ok(info)
 }
 
-pub async fn fetch_community_qr(force: bool) -> Result<CommunityQrInfo, String> {
-  let cache_lock = COMMUNITY_QR_CACHE
-    .get_or_init(|| async { tokio::sync::Mutex::new(None) })
-    .await;
-  if !force {
-    let guard = cache_lock.lock().await;
-    if let Some((fetched_at, ref cached)) = *guard {
-      if fetched_at.elapsed() < std::time::Duration::from_secs(600) {
-        return Ok(cached.clone());
-      }
-    }
-  }
-
-  let info = match load_remote_community_qr().await {
-    Ok(remote) => remote,
-    Err(_) => fallback_community_qr(),
-  };
-  let mut guard = cache_lock.lock().await;
-  *guard = Some((std::time::Instant::now(), info.clone()));
-  Ok(info)
+pub async fn fetch_community_qr(_force: bool) -> Result<CommunityQrInfo, String> {
+  // CANDRA clean fork: no remote community config is ever fetched.
+  Ok(fallback_community_qr())
 }
 
 const SPECIAL_THANKS_JSON_URL: &str =
-  "https://raw.githubusercontent.com/ldjx7/multi-agent-account-manager/main/thanks.json";
+  "";
 const MAX_THANKS_AVATAR_BYTES: usize = 512 * 1024;
 static SPECIAL_THANKS_CACHE: tokio::sync::OnceCell<
   tokio::sync::Mutex<Option<(std::time::Instant, SpecialThanksInfo)>>,
@@ -1534,31 +1515,9 @@ fn special_thanks_has_entries(info: &SpecialThanksInfo) -> bool {
     || !info.binance.is_empty()
 }
 
-pub async fn fetch_special_thanks(force: bool) -> Result<SpecialThanksInfo, String> {
-  let cache_lock = SPECIAL_THANKS_CACHE
-    .get_or_init(|| async { tokio::sync::Mutex::new(None) })
-    .await;
-  if !force {
-    let guard = cache_lock.lock().await;
-    if let Some((fetched_at, ref cached)) = *guard {
-      let ttl = if cached.source != "fallback" && special_thanks_has_entries(cached) {
-        std::time::Duration::from_secs(600)
-      } else {
-        std::time::Duration::from_secs(30)
-      };
-      if fetched_at.elapsed() < ttl {
-        return Ok(cached.clone());
-      }
-    }
-  }
-
-  let info = match load_remote_special_thanks().await {
-    Ok(remote) => remote,
-    Err(_) => fallback_special_thanks(),
-  };
-  let mut guard = cache_lock.lock().await;
-  *guard = Some((std::time::Instant::now(), info.clone()));
-  Ok(info)
+pub async fn fetch_special_thanks(_force: bool) -> Result<SpecialThanksInfo, String> {
+  // CANDRA clean fork: no remote sponsor/thanks content is ever fetched.
+  Ok(fallback_special_thanks())
 }
 
 #[cfg(test)]
