@@ -1,4 +1,4 @@
-name: Build CANDRA Agent Manager (Android bersih)
+name: Build Kage Bunshin (Android bersih)
 
 # Fork bersih milik Candra: tanpa overlay Pro tertutup, tanpa server penulis
 # asli, tanpa telemetri. Ditandatangani kunci milik Candra (Actions secrets).
@@ -56,6 +56,7 @@ jobs:
         with:
           workspaces: ./src-tauri -> target
       - run: npm ci
+      - run: npm run tauri -- icon src-tauri/icons/icon.png
       - run: npm run tauri -- android init --ci --skip-targets-install
       - name: Set Android launcher name
         run: |
@@ -65,7 +66,7 @@ jobs:
           for strings in res_dir.glob("values*/strings.xml"):
               txt = strings.read_text(encoding="utf-8")
               for key in ("app_name", "main_activity_title"):
-                  txt = re.sub(rf'(<string name="{key}">)[^<]*(</string>)', r"\1CANDRA Agent Manager\2", txt)
+                  txt = re.sub(rf'(<string name="{key}">)[^<]*(</string>)', r"\1Kage Bunshin\2", txt)
               strings.write_text(txt, encoding="utf-8")
           PY
       - name: Pin Android compileSdk/targetSdk to 36
@@ -137,10 +138,10 @@ jobs:
             --ks "$keystore" --ks-key-alias "$alias" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-            --out "$RUNNER_TEMP/candra-agent-manager-v1.0.0.apk" "$aligned"
+            --out "$RUNNER_TEMP/kage-bunshin-v1.0.1.apk" "$aligned"
       - name: Verify APK signature and 16KB alignment
         run: |
-          apk="$RUNNER_TEMP/candra-agent-manager-v1.0.0.apk"
+          apk="$RUNNER_TEMP/kage-bunshin-v1.0.1.apk"
           test -f "$apk"
           verify_out=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose "$apk")
           echo "$verify_out"
@@ -170,17 +171,17 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v7
         with:
-          name: candra-agent-manager-v1.0.0
-          path: ${{ runner.temp }}/candra-agent-manager-v1.0.0.apk
+          name: kage-bunshin-v1.0.1
+          path: ${{ runner.temp }}/kage-bunshin-v1.0.1.apk
           if-no-files-found: error
       - name: Publish GitHub Release asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk="$RUNNER_TEMP/candra-agent-manager-v1.0.0.apk"
-          notes="CANDRA Agent Manager v1.0.0 — fork bersih milik Candra dari Multi-Agent Account Manager v0.9.11 (Apache-2.0). Tanpa telemetri, tanpa server penulis asli, tanpa modul Pro tertutup. Lihat ENDPOINT-AUDIT.md."
-          if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.0.0 "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+          apk="$RUNNER_TEMP/kage-bunshin-v1.0.1.apk"
+          notes="Kage Bunshin v1.0.1 — fork bersih milik Candra dari Multi-Agent Account Manager v0.9.11 (Apache-2.0). Tanpa telemetri, tanpa server penulis asli, tanpa modul Pro tertutup. Lihat ENDPOINT-AUDIT.md."
+          if gh release view v1.0.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.0.1 "$apk" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create v1.0.0 "$apk" --repo "$GITHUB_REPOSITORY" --title "CANDRA Agent Manager v1.0.0" --notes "$notes"
+            gh release create v1.0.1 "$apk" --repo "$GITHUB_REPOSITORY" --title "Kage Bunshin v1.0.1" --notes "$notes"
           fi
