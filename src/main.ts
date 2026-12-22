@@ -5099,33 +5099,6 @@ function patchSponsorBannerStripInPlace(): void {
   bindSponsorBannerRoot(nextEl);
 }
 
-function renderMobileMineSponsorZone(): string {
-  const items = getVisibleSidebarSponsors();
-  if (items.length === 0) return "";
-  const ids = items.map((it) => it.id).join(",");
-  const allBtn =
-    getActiveWelfareSponsors().length > 0
-      ? `<button class="sp-zone-all-btn" data-sponsor-open-wall="1" type="button">${tHtml("全部 ›")}</button>`
-      : `<span class="m-mine-sponsor-hint">${items.length > 1 ? tHtml("横向滑动 ({0})", items.length) : ""}</span>`;
-
-  return `
-    <div class="m-mine-sponsor-zone" data-sponsor-mine-root="1" data-sponsor-mine-ids="${escapeHtml(ids)}">
-      <div class="m-mine-sponsor-head">
-        <span class="sp-zone-label">${tHtml("赞助专区")} <span class="sp-zone-ad-tag">${tHtml("赞助")}</span></span>
-        ${allBtn}
-      </div>
-      <div class="m-mine-sponsor-rail">
-        ${items
-          .map(
-            (sp) =>
-              `<div class="m-mine-sponsor-item ${items.length === 1 ? "is-solo" : ""}">${renderSidebarSponsorCardHtml(sp, { compact: false, mobile: true })}</div>`
-          )
-          .join("")}
-      </div>
-    </div>
-  `;
-}
-
 function getMyWinsList(): LotteryWinItem[] {
   if (welfareState.myWins.length > 0) return welfareState.myWins;
   const lt = welfareState.lottery;
@@ -6016,18 +5989,6 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           <button class="glass-seg-btn icon-pill ${themeMode === "dark" ? "active" : ""}" data-appearance-theme="dark" title="${tHtml("夜晚")}" type="button">${ICON_THEME_DARK}</button>
           <button class="glass-seg-btn icon-pill ${themeMode === "system" ? "active" : ""}" data-appearance-theme="system" title="${tHtml("跟随系统")}" type="button">${ICON_THEME_SYSTEM}</button>
         </div>
-        ${(() => {
-          const acct = state.cloudAccount;
-          const loggedIn = Boolean(acct?.loggedIn);
-          const acctName = acct?.username?.trim() || "";
-          const initial = acctName ? acctName[0].toUpperCase() : "U";
-          const isPro = isEffectiveAccountPro(state);
-          const showProUi = shouldShowProAccountUi(state);
-          if (!loggedIn) {
-            return `<button id="open-account-btn" class="glass-account-pill" title="${tHtml("登录或注册叠号账号")}" type="button"><span class="glass-account-icon">${ICON_ME}</span><span>${tHtml("登录")}</span></button>`;
-          }
-          return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理叠号账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span>${showProUi && isPro ? `<span class="account-pro-badge">PRO</span>` : ""}</button>`;
-        })()}
         <button id="sync-btn" class="glass-icon-pill ${syncInd?.dotClass === "online" ? "active" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button">${ICON_SYNC}</button>
         ${updateState.result?.hasUpdate ? `<button id="check-update-btn" class="lg-topbar-chip active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
         ${winControls}
@@ -9919,7 +9880,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <div class="welfare-wins-empty">
             <div class="welfare-wins-empty-title">${tHtml("登录后查看你的中奖与领奖记录")}</div>
             <div class="modal-hint" style="margin:4px 0 12px">${tHtml("所有中奖的 Pro 天数、住宅 IP、账号与兑换码都会自动关联到你的叠号账号")}</div>
-            <button id="welfare-open-account-btn" class="btn primary mini-test-btn" type="button">${tHtml("前往登录账号")}</button>
           </div>
         `;
       } else if (myWins.length === 0) {
@@ -9977,7 +9937,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             actionHtml = `
               <div class="welfare-cta-row">
                 <span class="modal-hint" style="margin:0">${tHtml("登录叠号账号后即可免费报名")}</span>
-                <button id="welfare-open-account-btn" class="btn primary mini-test-btn" type="button">${tHtml("登录后报名")}</button>
               </div>
             `;
           } else if (lt?.joined) {
@@ -13735,11 +13694,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       }
     }
     const quickCmds: Array<{ label: string; tag: string; action: string }> = [
-      { label: state.cloudAccount?.loggedIn ? t("管理叠号账号与设备") : t("登录 / 注册叠号账号"), tag: t("账号"), action: "open-account" },
       { label: t("打开外观与毛玻璃设置"), tag: t("设置"), action: "open-appearance" },
       { label: t("切换浅色 / 深色主题"), tag: t("主题"), action: "cycle-theme" },
-      { label: t("加入 AI 交流群"), tag: t("社区"), action: "open-community" },
-      { label: t("Token 赞助支持"), tag: t("赞赏"), action: "open-sponsor" },
     ];
     for (const qc of quickCmds) {
       if (!q || qc.label.toLowerCase().includes(q)) {
@@ -14876,51 +14832,7 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
     </div>
     <div class="mobile-im-scroll">
       <div class="me-scroll-content">
-        ${(() => {
-          const acct = state.cloudAccount;
-          const loggedIn = Boolean(acct?.loggedIn);
-          const acctName = acct?.username?.trim() || "";
-          const initial = acctName ? acctName[0].toUpperCase() : "D";
-          const isPro = isEffectiveAccountPro(state);
-          const showProUi = shouldShowProAccountUi(state);
-          const expMs = acct?.planExpiresAtMs || proLicenseStatus?.expiresAtMs || 0;
-          const expLabel = formatAccountExpiryLabel(expMs);
-          if (!loggedIn) {
-            return `
-              <button id="open-account-btn" class="me-profile-card is-clickable" type="button">
-                ${renderAppLogoSvg("me-profile-logo")}
-                <div class="me-profile-meta">
-                  <div class="me-profile-name">${tHtml("登录 / 注册叠号账号")}</div>
-                  <div class="me-profile-sub">${tHtml(showProUi ? "{0} 个账号 · {1} 个群聊 · 多端同步与会员权益" : "{0} 个账号 · {1} 个群聊 · 多端云同步与设备管理", state.accounts.length, state.groupChats.length)}</div>
-                </div>
-                <span class="me-login-cta">${tHtml("登录")}</span>
-              </button>
-            `;
-          }
-          return `
-            <button id="open-account-btn" class="me-profile-card is-clickable" type="button">
-              <div class="me-profile-avatar">${escapeHtml(initial)}</div>
-              <div class="me-profile-meta">
-                <div class="me-profile-title-row">
-                  <span class="me-profile-name">${escapeHtml(acctName)}</span>
-                  ${
-                    showProUi
-                      ? `<span class="account-pro-badge ${isPro ? "is-pro" : "is-free"}">${isPro ? "PRO" : tHtml("免费版")}</span>`
-                      : ""
-                  }
-                </div>
-                <div class="me-profile-sub">${
-                  showProUi && isPro && expLabel
-                    ? tHtml("Pro 到期：{0} · {1} 个 AI 账号", expLabel, state.accounts.length)
-                    : tHtml("{0} · {1} 个账号 · {2} 个群聊", acct?.isOfficial ? t("官方服务") : t("自建服务"), state.accounts.length, state.groupChats.length)
-                }</div>
-              </div>
-              <span class="me-cell-arrow">›</span>
-            </button>
-          `;
-        })()}
 
-        ${renderMobileMineSponsorZone()}
 
         <div class="me-section-title">${tHtml("账号与协作")}</div>
         <div class="me-section">
