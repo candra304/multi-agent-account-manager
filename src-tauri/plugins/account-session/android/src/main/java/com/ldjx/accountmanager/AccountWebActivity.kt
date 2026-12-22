@@ -191,22 +191,47 @@ class AccountWebActivity : AppCompatActivity() {
         private const val TEXT_SELECT_ENABLE_SCRIPT = """
             (() => {
               try {
-                let style = document.getElementById('__kage_select_text');
-                if (!style) {
-                  style = document.createElement('style');
-                  style.id = '__kage_select_text';
-                  (document.head || document.documentElement).appendChild(style);
+                window.__kageSelectTextOn = true;
+                const apply = () => {
+                  if (!window.__kageSelectTextOn) return;
+                  try {
+                    let style = document.getElementById('__kage_select_text');
+                    if (!style) {
+                      style = document.createElement('style');
+                      style.id = '__kage_select_text';
+                      (document.head || document.documentElement).appendChild(style);
+                    }
+                    const css = '*, *::before, *::after { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }';
+                    if (style.textContent !== css) style.textContent = css;
+                    if (!window.__kageSelectTextHandler) {
+                      window.__kageSelectTextHandler = (ev) => {
+                        if (!window.__kageSelectTextOn) return;
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                      };
+                    }
+                    document.removeEventListener('contextmenu', window.__kageSelectTextHandler, true);
+                    document.addEventListener('contextmenu', window.__kageSelectTextHandler, true);
+                  } catch (_) {}
+                };
+                apply();
+                // SPA (muse.ai) me-render ulang DOM tanpa reload: style bisa
+                // terbuang dan handler hilang. Observer + interval menerapkan
+                // ulang selama mode aktif, jadi seleksi tidak kadang hilang.
+                if (!window.__kageSelectTextObserver && window.MutationObserver) {
+                  let queued = false;
+                  window.__kageSelectTextObserver = new MutationObserver(() => {
+                    if (queued) return;
+                    queued = true;
+                    setTimeout(() => { queued = false; apply(); }, 300);
+                  });
+                  window.__kageSelectTextObserver.observe(document.documentElement, {
+                    childList: true, subtree: true,
+                  });
                 }
-                style.textContent =
-                  '*, *::before, *::after { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }';
-                if (!window.__kageSelectTextHandler) {
-                  window.__kageSelectTextHandler = (ev) => {
-                    ev.preventDefault();
-                    ev.stopPropagation();
-                  };
+                if (!window.__kageSelectTextTimer) {
+                  window.__kageSelectTextTimer = setInterval(apply, 1500);
                 }
-                document.removeEventListener('contextmenu', window.__kageSelectTextHandler, true);
-                document.addEventListener('contextmenu', window.__kageSelectTextHandler, true);
               } catch (_) {}
             })();
         """
@@ -214,6 +239,15 @@ class AccountWebActivity : AppCompatActivity() {
         private const val TEXT_SELECT_DISABLE_SCRIPT = """
             (() => {
               try {
+                window.__kageSelectTextOn = false;
+                if (window.__kageSelectTextObserver) {
+                  window.__kageSelectTextObserver.disconnect();
+                  window.__kageSelectTextObserver = null;
+                }
+                if (window.__kageSelectTextTimer) {
+                  clearInterval(window.__kageSelectTextTimer);
+                  window.__kageSelectTextTimer = null;
+                }
                 const style = document.getElementById('__kage_select_text');
                 if (style) style.remove();
                 if (window.__kageSelectTextHandler) {
@@ -1327,6 +1361,7 @@ class AccountWebActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacks(textSelectReinforceRunnable)
         val spec = currentSpec
         cancelDownloadBannerTimer()
         cancelPendingWebPermissionRequest()
@@ -1370,9 +1405,22 @@ class AccountWebActivity : AppCompatActivity() {
         }
     }
 
+    private val textSelectReinforceRunnable = object : Runnable {
+        override fun run() {
+            if (!textSelectMode) return
+            // Jaga-jaga bila halaman SPA mengganti dokumen tanpa onPageFinished:
+            // injeksi ulang ringan selama mode aktif.
+            mainWebView?.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
+            popupWebView?.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
+            uiHandler.postDelayed(this, 2500)
+        }
+    }
+
     private fun toggleTextSelectMode() {
         textSelectMode = !textSelectMode
         updateSelectTextButton()
+        uiHandler.removeCallbacks(textSelectReinforceRunnable)
+        if (textSelectMode) uiHandler.postDelayed(textSelectReinforceRunnable, 2500)
         val script = if (textSelectMode) TEXT_SELECT_ENABLE_SCRIPT else TEXT_SELECT_DISABLE_SCRIPT
         mainWebView?.evaluateJavascript(script, null)
         popupWebView?.evaluateJavascript(script, null)
@@ -1760,6 +1808,7 @@ class AccountWebActivity : AppCompatActivity() {
         backBtn.text = AccountSessionLanguage.text("← 账号", "← Kembali")
         refreshBtn.text = AccountSessionLanguage.text("刷新", "Muat ulang")
         textSelectMode = false
+        uiHandler.removeCallbacks(textSelectReinforceRunnable)
         updateSelectTextButton()
         closePopupBtn.text = AccountSessionLanguage.text("关闭认证", "Tutup")
         downloadOpenBtn.text = AccountSessionLanguage.text("打开", "Buka")
@@ -1877,6 +1926,7 @@ class AccountWebActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView, url: String?) {
                     if (!ownsMainView(view, spec)) return
+                    updateSelectTextButton()
                     if (textSelectMode) view.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
                     view.evaluateJavascript(BLOB_DOWNLOAD_INIT_SCRIPT, null)
                     snapshotLegacyVaultIfNeeded(spec, url)
