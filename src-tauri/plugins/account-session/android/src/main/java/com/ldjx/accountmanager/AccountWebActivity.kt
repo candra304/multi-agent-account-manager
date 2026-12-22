@@ -45,7 +45,6 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -1254,13 +1253,16 @@ class AccountWebActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AccountSessionLanguage.init(this)
-        enableEdgeToEdge()
-        // Kage Bunshin: keyboard harus menyusutkan halaman clone, bukan
-        // menutupi form input. Edge-to-edge mematikan adjustResize bawaan
-        // window, jadi mode ini ditegaskan dan insets IME diterapkan
-        // manual sebagai margin bawah di listener insets.
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         super.onCreate(savedInstanceState)
+        // Kage Bunshin v1.0.7: edge-to-edge DIMATIKAN untuk activity clone.
+        // Fix v1.0.5 (insets IME manual jadi margin bawah) belum menyelesaikan
+        // di MIUI: WebView tidak menyusut, keyboard menutupi kolom chat dan
+        // halaman tidak bisa di-scroll. Dengan decorFitsSystemWindows=true
+        // + adjustResize, sistem Android sendiri yang menyusutkan window
+        // saat keyboard muncul, WebView ikut menyusut, kolom input naik di
+        // atas keyboard dan halaman bisa di-scroll.
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         AccountSessionCoordinator.attachActivity(this)
         buildNativeHierarchy()
         val dark = isDarkUi()
@@ -1675,7 +1677,10 @@ class AccountWebActivity : AppCompatActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val bottomInset = maxOf(sysBars.bottom, ime.bottom)
+            // Decor fits: sistem sudah menyusutkan window untuk keyboard dan
+            // system bars, jadi margin bawah manual TIDAK dipakai lagi
+            // (dobel). bottomInset hanya untuk posisi banner unduhan.
+            val bottomInset = 0
             topBar.minimumHeight = dp(52) + sysBars.top
             topBar.setPadding(
                 dp(10) + sysBars.left,
@@ -1692,17 +1697,11 @@ class AccountWebActivity : AppCompatActivity() {
             )
             contentFrame.setPadding(sysBars.left, 0, sysBars.right, 0)
             popupWebContainer.setPadding(sysBars.left, 0, sysBars.right, 0)
-            // Kage Bunshin: terapkan insets IME sebagai margin bawah kolom
-            // utama dan overlay popup, bukan padding FrameLayout. Padding
-            // pada container tidak menyusutkan WebView MATCH_PARENT di
-            // sebagian perangkat (MIUI), sehingga keyboard menutupi form
-            // dan halaman tidak bisa di-scroll ke kolom input. Margin
-            // memaksa layout menyusut mengikuti keyboard.
             val columnLp = column.layoutParams as FrameLayout.LayoutParams
-            columnLp.bottomMargin = bottomInset
+            columnLp.bottomMargin = 0
             column.layoutParams = columnLp
             val popupLp = popupOverlayRoot.layoutParams as FrameLayout.LayoutParams
-            popupLp.bottomMargin = bottomInset
+            popupLp.bottomMargin = 0
             popupOverlayRoot.layoutParams = popupLp
             if (ime.bottom > 0 && ime.bottom != lastImeBottom) {
                 // Keyboard baru terbuka/berubah tinggi: geser kolom input
