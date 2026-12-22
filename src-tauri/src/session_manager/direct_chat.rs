@@ -211,7 +211,7 @@ impl SessionManager {
       self
         .send_muse_side_chat_with_tracking(
           target_key,
-          "叠号网关旁聊",
+          "Kage Bunshin Gateway",
           proxy_url.as_ref(),
           &cookie_header,
           prompt,

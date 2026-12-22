@@ -1,4 +1,4 @@
-# Audit Endpoint Keluar — CANDRA Agent Manager v1.0.0
+# Audit Endpoint Keluar — Kage Bunshin
 
 Fork bersih milik Candra dari Multi-Agent Account Manager v0.9.11.
 Tujuan dokumen ini: membuktikan **tidak ada data yang bocor ke pembuat

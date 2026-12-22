@@ -50,19 +50,16 @@ internal object AccountSessionLanguage {
     private const val PREF_ENGLISH_KEY = "ui_english"
 
     @Volatile
-    var english = Locale.getDefault().language != "zh"
+    var english = true
 
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        english = if (prefs.contains(PREF_ENGLISH_KEY)) {
-            prefs.getBoolean(PREF_ENGLISH_KEY, english)
-        } else {
-            Locale.getDefault().language != "zh"
-        }
+        // Kage Bunshin: label native selalu Inggris, tidak ada teks Mandarin.
+        english = true
     }
 
     fun setEnglish(context: Context, value: Boolean) {
-        english = value
+        english = true
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -1014,7 +1011,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                             }
                             activity.startActivity(permIntent)
                             val msg = AccountSessionLanguage.text(
-                                "请先开启“允许安装未知来源应用”，开启后返回再次点击安装",
+                                "Aktifkan dulu \"Izinkan instal aplikasi dari sumber tidak dikenal\", lalu kembali dan ketuk Instal lagi",
                                 "Enable \"Install unknown apps\" in settings, then return and tap Install again.",
                             )
                             AccountSessionCoordinator.emitUpdateProgress(
@@ -1043,7 +1040,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         }
                         activity.startActivity(installIntent)
                         val msg = AccountSessionLanguage.text(
-                            "已调起系统安装器，请按提示完成覆盖更新",
+                            "Penginstal sistem dibuka. Ikuti petunjuk untuk memperbarui.",
                             "System installer opened. Follow prompts to update.",
                         )
                         AccountSessionCoordinator.emitUpdateProgress(
@@ -1144,7 +1141,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                     source.inputStream().use { input -> input.copyTo(out) }
                 }
                 val location = when {
-                    saved.inGallery -> "${saved.gallerySubdir ?: "Pictures/Diehao"}/${saved.filename}"
+                    saved.inGallery -> "${saved.gallerySubdir ?: "Pictures/Kage Bunshin"}/${saved.filename}"
                     saved.publicDownloads -> "Download/${saved.filename}"
                     else -> saved.directory?.resolve(saved.filename)?.absolutePath ?: saved.filename
                 }
@@ -1222,7 +1219,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
             } catch (t: Throwable) {
                 invoke.reject(
                     t.message ?: AccountSessionLanguage.text(
-                        "请求本地网络权限失败",
+                        "Gagal meminta izin jaringan lokal",
                         "Failed to request local network permission",
                     ),
                 )

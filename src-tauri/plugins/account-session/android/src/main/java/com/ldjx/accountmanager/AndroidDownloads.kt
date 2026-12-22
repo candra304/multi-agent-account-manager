@@ -136,8 +136,8 @@ internal object AndroidDownloads {
                     }
                 }.getOrNull()?.takeIf { it.isNotBlank() } ?: filename
                 val subdir = when (usedGalleryKind) {
-                    GalleryKind.IMAGE -> "Pictures/Diehao"
-                    GalleryKind.VIDEO -> "Movies/Diehao"
+                    GalleryKind.IMAGE -> "Pictures/Kage Bunshin"
+                    GalleryKind.VIDEO -> "Movies/Kage Bunshin"
                     GalleryKind.NONE -> null
                 }
                 return Saved(
@@ -158,8 +158,8 @@ internal object AndroidDownloads {
             PackageManager.PERMISSION_GRANTED && Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED
         val usedGalleryKind = if (publicDownloads) galleryKind else GalleryKind.NONE
         val directory = when {
-            usedGalleryKind == GalleryKind.IMAGE -> File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Diehao")
-            usedGalleryKind == GalleryKind.VIDEO -> File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Diehao")
+            usedGalleryKind == GalleryKind.IMAGE -> File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Kage Bunshin")
+            usedGalleryKind == GalleryKind.VIDEO -> File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Kage Bunshin")
             publicDownloads -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             else -> context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: File(context.filesDir, "Download")
         }
@@ -188,8 +188,8 @@ internal object AndroidDownloads {
             FileProvider.getUriForFile(context, "${context.packageName}.downloadprovider", file)
         }.getOrNull()
         val subdir = when (usedGalleryKind) {
-            GalleryKind.IMAGE -> "Pictures/Diehao"
-            GalleryKind.VIDEO -> "Movies/Diehao"
+            GalleryKind.IMAGE -> "Pictures/Kage Bunshin"
+            GalleryKind.VIDEO -> "Movies/Kage Bunshin"
             GalleryKind.NONE -> null
         }
         return Saved(

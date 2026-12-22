@@ -1,4 +1,4 @@
-# CANDRA Agent Manager — fork bersih milik Candra
+# Kage Bunshin — fork bersih milik Candra
 
 Fork bersih dari [ldjx7/multi-agent-account-manager](https://github.com/ldjx7/multi-agent-account-manager)
 v0.9.11 (lisensi Apache-2.0, kredit penuh untuk penulis aslinya; terjemahan Bahasa
@@ -16,18 +16,20 @@ Bedanya, semua kendali ada di pemilik fork ini:
   default mati/kosong.
 - **Update hanya dari repo ini** (`candra304/multi-agent-account-manager`),
   dan hanya saat dicek manual di Pengaturan.
-- Nama/paket sendiri: **CANDRA Agent Manager** (`com.candra.agentmanager`),
-  Bahasa Indonesia sebagai bahasa default.
+- Nama/paket sendiri: **Kage Bunshin** (`com.candra.agentmanager`),
+  Bahasa Indonesia sebagai bahasa default, tanpa teks Mandarin di tampilan
+  aplikasi (v1.0.2).
 - Bukti inventaris semua tujuan jaringan keluar: [ENDPOINT-AUDIT.md](ENDPOINT-AUDIT.md).
 
 ## Build APK (GitHub Actions)
 
-Push ke `main` atau jalankan workflow **Build CANDRA Agent Manager (Android
+Push ke `main` atau jalankan workflow **Build Kage Bunshin (Android
 bersih)** secara manual. Workflow membangun APK arm64 dari source terbuka ini
 dan menandatanganinya dengan kunci milik Candra dari Actions secrets
 (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
 `ANDROID_KEY_PASSWORD`), lalu menerbitkan aset
-`candra-agent-manager-v1.0.0.apk` di GitHub Release `v1.0.0` repo ini.
+`kage-bunshin-v<versi>.apk` di GitHub Release repo ini (versi dibaca dari
+`package.json`).
 
 ---
 

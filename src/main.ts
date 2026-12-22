@@ -409,7 +409,7 @@ type SettingsTab = "general" | "appearance" | "automation" | "broadcast" | "noti
 
 const BROADCAST_PROMPT_STORAGE_KEY = "diehao_broadcast_prompt";
 const BROADCAST_CHANNEL_STORAGE_KEY = "diehao_broadcast_channel";
-const BROADCAST_DEFAULT_PROMPT = "你好";
+const BROADCAST_DEFAULT_PROMPT = "Halo";
 const BROADCAST_PROTOCOL_PROVIDERS: readonly ProviderId[] = ["muse", "hark", "cue", "xiaodou", "dot", "gemini"];
 
 type ModalMode =
@@ -1939,17 +1939,17 @@ const GROUP_SKILL_PRESETS: Array<Omit<GroupSharedSkill, "id" | "enabled">> = [
   {
     name: "极致简洁中文",
     description: "约束各成员直接给结论和关键点，禁止寒暄和铺垫。",
-    content: "统一使用简体中文回复；直接给结论、关键依据和可执行方案，禁止客套和冗余铺垫。",
+    content: "Selalu balas dalam Bahasa Indonesia; langsung beri kesimpulan, dasar utama, dan langkah yang bisa dijalankan, tanpa basa-basi dan pengantar berlebih.",
   },
   {
     name: "架构与风险评审",
     description: "从稳定性、边界情况、安全性和性能四个维度输出意见。",
-    content: "分析技术方案时优先检查边界情况、并发竞争、权限安全与资源占用，明确指出取舍与潜在风险。",
+    content: "Saat menganalisis solusi teknis, prioritaskan kasus batas, persaingan konkurensi, keamanan izin, dan pemakaian sumber daya; sebutkan kompromi dan risiko potensial dengan jelas.",
   },
   {
     name: "交叉事实核查",
     description: "要求先指出前序发言或前提中的漏洞，再补充新结论。",
-    content: "若共享上下文或前序成员发言存在矛盾、假设漏洞或遗漏，请先指出修正，再给出补充判断。",
+    content: "Jika konteks bersama atau ucapan anggota sebelumnya mengandung pertentangan, celah asumsi, atau kelalaian, tunjukkan dan perbaiki dulu, baru beri penilaian tambahan.",
   },
 ];
 
@@ -2363,7 +2363,7 @@ let nativeLanguageUpdate = Promise.resolve();
 
 function syncNativeLanguage(): Promise<void> {
   const language = getLanguage();
-  document.title = "CANDRA Agent Manager";
+  document.title = "Kage Bunshin";
   nativeLanguageUpdate = nativeLanguageUpdate
     .then(() => invoke<void>("set_app_language", { language }))
     .catch(() => {});
@@ -7017,7 +7017,7 @@ function renderDesktopDetailDrawer(
           ? `<div class="wx-task-deliverables">${(card.deliverables ?? [])
               .map(
                 (d) =>
-                  `<button class="wx-deliv-pill" data-copy-deliverable="${escapeHtml(d.pathOrUrl)}" title="${escapeHtml(`${d.pathOrUrl}（点击复制路径/链接）`)}" type="button">${d.kind === "image" ? "🖼" : d.kind === "url" ? "🔗" : "📄"} ${escapeHtml(d.label || d.pathOrUrl)}</button>`
+                  `<button class="wx-deliv-pill" data-copy-deliverable="${escapeHtml(d.pathOrUrl)}" title="${escapeHtml(`${d.pathOrUrl}(ketuk untuk menyalin path/tautan)`)}" type="button">${d.kind === "image" ? "🖼" : d.kind === "url" ? "🔗" : "📄"} ${escapeHtml(d.label || d.pathOrUrl)}</button>`
               )
               .join("")}</div>`
           : "";
@@ -10732,7 +10732,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <select id="modal-language-select" class="modal-input setting-select">
           <option value="id" lang="id" ${getLanguage() === "id" ? "selected" : ""}>Bahasa Indonesia</option>
           <option value="en" lang="en" ${getLanguage() === "en" ? "selected" : ""}>English</option>
-          <option value="zh-CN" lang="zh-CN" ${getLanguage() === "zh-CN" ? "selected" : ""}>简体中文</option>
         </select>
       </label>
       <div class="appearance-section">
@@ -22950,7 +22949,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   document.querySelector<HTMLSelectElement>("#modal-language-select")?.addEventListener("change", (event) => {
     const value = (event.currentTarget as HTMLSelectElement).value;
-    if (value !== "id" && value !== "zh-CN" && value !== "en") return;
+    if (value !== "id" && value !== "en") return;
     setLanguage(value);
     void syncNativeLanguage();
     rerenderPreservingScroll();
@@ -28692,7 +28691,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     const base = modal.gwStatus?.baseUrl || `http://127.0.0.1:${modal.gwPortDraft || 19735}/v1`;
     const key = modal.gwStatus?.apiKey || state.settings.localGateway?.apiKey || "YOUR_API_KEY";
     const poolAlias = state.settings.localGateway?.pools.find((p) => p.enabled)?.modelAlias || "muse-pool";
-    const snippet = `curl ${base}/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${poolAlias}","stream":true,"messages":[{"role":"user","content":"你好，请简短自我介绍"}]}'`;
+    const snippet = `curl ${base}/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${poolAlias}","stream":true,"messages":[{"role":"user","content":"Halo, perkenalkan dirimu singkat saja"}]}'`;
     void copyTextWithFlash(snippet, ev.currentTarget as HTMLButtonElement);
     showInlineNotice(t("已复制 curl 调用示例"));
   });
@@ -31116,9 +31115,9 @@ async function bootstrap(): Promise<void> {
       );
       if (inputEl) {
         const tpl = [
-          "请帮我设计一个叠号创意工作台工作流，并用以下格式输出 JSON：",
+          "Tolong rancang alur kerja studio kreatif Kage Bunshin untuk saya, dan keluarkan JSON dengan format berikut:",
           "```diehao-workflow",
-          '{"name":"工作流名称","nodes":[{"key":"n1","kind":"text","title":"脚本","prompt":"..."},{"key":"n2","kind":"ai_image","title":"出图","prompt":"...","candidate_count":2,"aspect_ratio":"9:16"},{"key":"n3","kind":"ai_video","title":"图生视频","prompt":"...","duration_secs":10,"aspect_ratio":"9:16"},{"key":"n4","kind":"export","title":"导出"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"},{"from":"n3","to":"n4"}]}',
+          '{"name":"Nama alur kerja","nodes":[{"key":"n1","kind":"text","title":"Skrip","prompt":"..."},{"key":"n2","kind":"ai_image","title":"Buat gambar","prompt":"...","candidate_count":2,"aspect_ratio":"9:16"},{"key":"n3","kind":"ai_video","title":"Gambar ke video","prompt":"...","duration_secs":10,"aspect_ratio":"9:16"},{"key":"n4","kind":"export","title":"Ekspor"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"},{"from":"n3","to":"n4"}]}',
           "```",
           "我的需求是：",
         ].join("\n");

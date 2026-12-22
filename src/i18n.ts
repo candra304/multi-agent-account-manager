@@ -1,7 +1,7 @@
 import { english } from "./locales/en";
 import { indonesian } from "./locales/id";
 
-export type AppLanguage = "id" | "zh-CN" | "en";
+export type AppLanguage = "id" | "en";
 
 const LANGUAGE_STORAGE_KEY = "maam_language";
 const translations: Readonly<Record<string, string>> = english;
@@ -10,7 +10,7 @@ const translationsId: Readonly<Record<string, string>> = indonesian;
 function loadLanguage(): AppLanguage {
   try {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === "id" || saved === "zh-CN" || saved === "en") return saved;
+    if (saved === "id" || saved === "en") return saved;
   } catch {
   }
   // CANDRA clean fork: Bahasa Indonesia is the default UI language.
@@ -19,7 +19,7 @@ function loadLanguage(): AppLanguage {
 
 let language = loadLanguage();
 document.documentElement.lang = language;
-document.title = "CANDRA Agent Manager";
+document.title = "Kage Bunshin";
 
 export function getLanguage(): AppLanguage {
   return language;
@@ -28,7 +28,7 @@ export function getLanguage(): AppLanguage {
 export function setLanguage(next: AppLanguage): void {
   language = next;
   document.documentElement.lang = next;
-  document.title = "CANDRA Agent Manager";
+  document.title = "Kage Bunshin";
   try {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
   } catch {
@@ -53,14 +53,18 @@ function interpolate(message: string, values: MessageValue[]): string {
   );
 }
 
+const CJK_RE = /[\u4e00-\u9fff]/;
+
 function lookup(source: string): string {
   if (language === "id") {
     if (Object.hasOwn(translationsId, source)) return translationsId[source];
     if (Object.hasOwn(translations, source)) return translations[source];
-    return source;
+  } else if (Object.hasOwn(translations, source)) {
+    return translations[source];
   }
-  if (language === "en" && Object.hasOwn(translations, source)) return translations[source];
-  return source;
+  // Kage Bunshin tidak menampilkan teks Mandarin: string sumber yang belum
+  // diterjemahkan diganti teks Indonesia, bukan ditampilkan apa adanya.
+  return CJK_RE.test(source) ? "Teks belum diterjemahkan" : source;
 }
 
 export function t(source: string, ...values: MessageValue[]): string {
@@ -68,11 +72,9 @@ export function t(source: string, ...values: MessageValue[]): string {
 }
 
 export function tHtml(source: string, ...values: MessageValue[]): string {
-  const message = language === "zh-CN" ? source : escapeHtml(lookup(source));
+  const message = escapeHtml(lookup(source));
   return interpolate(message, values);
 }
-
-const CJK_RE = /[\u4e00-\u9fff]/;
 
 const BACKEND_EXACT_EN: Readonly<Record<string, string>> = {
   "每日上限": "Daily limit",
@@ -528,7 +530,7 @@ const BACKEND_PATTERN_RULES: ReadonlyArray<readonly [RegExp, (...args: string[])
 ];
 
 export function tBackend(source: string): string {
-  if (language === "zh-CN" || !source || !CJK_RE.test(source)) {
+  if (!source || !CJK_RE.test(source)) {
     return source;
   }
   const trimmed = source.trim();
@@ -544,10 +546,22 @@ export function tBackend(source: string): string {
   for (const [re, formatter] of BACKEND_PATTERN_RULES) {
     const match = trimmed.match(re);
     if (match) {
-      return formatter(...match);
+      const formatted = formatter(...match);
+      if (!CJK_RE.test(formatted)) return formatted;
+      break;
     }
   }
-  return source;
+  // Pesan backend yang belum ada terjemahannya: buang bagian Mandarinnya,
+  // pertahankan detail non-Mandarin (kode HTTP, path, nama file).
+  const cleaned = trimmed
+    .replace(/[\u4e00-\u9fff]+/g, " ")
+    .replace(/[「」『』【】]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[:：·\-\s]+|[:：·\-\s]+$/g, "")
+    .trim();
+  return cleaned && /[A-Za-z0-9]/.test(cleaned)
+    ? `Terjadi kesalahan: ${cleaned}`
+    : "Terjadi kesalahan. Coba lagi.";
 }
 
 export function tError(err: unknown): string {

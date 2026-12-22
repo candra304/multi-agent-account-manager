@@ -219,12 +219,12 @@ class AccountWebActivity : AppCompatActivity() {
                   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
                   const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
                   const diffDays = Math.round((targetStart - todayStart) / 86400000);
-                  if (diffDays === 0) return '今天 ' + hhmm + ' 重置';
-                  if (diffDays === 1) return '明天 ' + hhmm + ' 重置';
+                  if (diffDays === 0) return 'Reset hari ini ' + hhmm;
+                  if (diffDays === 1) return 'Reset besok ' + hhmm;
                   if (d.getFullYear() === now.getFullYear()) {
-                    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hhmm + ' 重置';
+                    return 'Reset ' + d.getDate() + '/' + (d.getMonth() + 1) + ' ' + hhmm;
                   }
-                  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hhmm + ' 重置';
+                  return 'Reset ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + hhmm;
                 };
                 const mapHarkSub = (node) => {
                   if (!(location.hostname || '').toLowerCase().endsWith('hark.com')) return null;
@@ -245,18 +245,18 @@ class AccountWebActivity : AppCompatActivity() {
                       const monthlyPct = hasMonthly ? Math.max(0, Math.min(100, Math.round((meters.poolUsed / meters.poolLimit) * 100))) : null;
                       if (hasDaily) {
                         return {
-                          planLabel: shortPlan ? (shortPlan + ' · 每日') : '每日上限',
-                          planValue: '已使用 ' + dailyPct + '%',
+                          planLabel: shortPlan ? (shortPlan + ' · Harian') : 'Batas harian',
+                          planValue: 'Terpakai ' + dailyPct + '%',
                           planSubtext: formatHarkReset(meters.dailyResetsAt),
                           planUsedPercent: dailyPct,
-                          extraLabel: hasMonthly ? '每月上限' : null,
-                          extraValue: hasMonthly ? ('已使用 ' + monthlyPct + '%') : null,
+                          extraLabel: hasMonthly ? 'Batas bulanan' : null,
+                          extraValue: hasMonthly ? ('Terpakai ' + monthlyPct + '%') : null,
                           extraSubtext: hasMonthly ? formatHarkReset(meters.poolResetsAt) : null,
                           extraUsedPercent: monthlyPct
                         };
                       }
                       return {
-                        planLabel: shortPlan ? (shortPlan + ' · 每月') : '每月上限',
+                        planLabel: shortPlan ? (shortPlan + ' · Bulanan') : 'Batas bulanan',
                         planValue: '已使用 ' + monthlyPct + '%',
                         planSubtext: formatHarkReset(meters.poolResetsAt),
                         planUsedPercent: monthlyPct,
@@ -272,22 +272,22 @@ class AccountWebActivity : AppCompatActivity() {
                   const rem = u.remaining ?? u.remaining_credits ?? u.remainingCredits ?? u.credits_remaining ?? u.creditsRemaining ?? u.balance ?? u.creditBalance ?? u.left;
                   const tot = u.total ?? u.limit ?? u.total_credits ?? u.totalCredits ?? u.max ?? u.allowance;
                   const used = u.used ?? u.used_credits ?? u.usedCredits ?? u.consumed;
-                  const planName = u.plan_name || u.planName || u.plan || node.plan_name || node.planName || node.plan || (typeof node.tier === 'string' ? node.tier : null) || (typeof u.name === 'string' ? u.name : null) || 'Hark 额度';
+                  const planName = u.plan_name || u.planName || u.plan || node.plan_name || node.planName || node.plan || (typeof node.tier === 'string' ? node.tier : null) || (typeof u.name === 'string' ? u.name : null) || 'Kuota Hark';
                   if (typeof rem === 'number' || typeof used === 'number') {
                     let usedPct = null;
                     let planVal = '';
                     if (typeof tot === 'number' && tot > 0) {
                       const actualUsed = typeof used === 'number' ? used : (tot - (typeof rem === 'number' ? rem : 0));
                       usedPct = Math.max(0, Math.min(100, Math.round((actualUsed / tot) * 100)));
-                      planVal = '已使用 ' + usedPct + '%';
+                      planVal = 'Terpakai ' + usedPct + '%';
                     } else if (typeof rem === 'number') {
-                      planVal = '剩余 ' + rem;
+                      planVal = 'Sisa ' + rem;
                     }
                     const resetsAt = u.resets_at ?? u.resetsAt;
                     return {
                       planLabel: String(planName),
                       planValue: planVal,
-                      planSubtext: resetsAt ? ('将在 ' + new Date(resetsAt).toLocaleDateString() + ' 重置') : (u.period ? ('周期: ' + u.period) : null),
+                      planSubtext: resetsAt ? ('Reset ' + new Date(resetsAt).toLocaleDateString()) : (u.period ? ('Periode: ' + u.period) : null),
                       planUsedPercent: usedPct,
                       extraLabel: null,
                       extraValue: null,
@@ -314,7 +314,7 @@ class AccountWebActivity : AppCompatActivity() {
                   const planLabel = (typeof s.usageRowLabel === 'string' && s.usageRowLabel.trim())
                     || (typeof s.usage_row_label === 'string' && s.usage_row_label.trim())
                     || tierName
-                    || (subType === 'PAID' ? '订阅版' : subType === 'COMPLIMENTARY' ? '赠送版' : subType === 'FREE' ? '免费版' : '基础额度');
+                    || (subType === 'PAID' ? 'Berlangganan' : subType === 'COMPLIMENTARY' ? 'Gratis hadiah' : subType === 'FREE' ? 'Gratis' : 'Kuota dasar');
                   const rawPct = typeof u.percentUsed === 'number' ? u.percentUsed : u.percent_used;
                   const qStatus = u.quotaStatus || u.quota_status || '';
                   let planUsedPercent = null;
@@ -327,11 +327,11 @@ class AccountWebActivity : AppCompatActivity() {
                     || (typeof s.usage_row_value_label === 'string' && s.usage_row_value_label.trim())
                     || '';
                   const planValue = rawVal
-                    || (u.state === 'UNLIMITED' ? '无限额度'
-                      : planUsedPercent !== null ? ('已使用 ' + planUsedPercent + '%')
-                      : qStatus === 'DEPLETED' ? '已用尽'
-                      : qStatus === 'LOW' ? '额度偏低'
-                      : '额度充足');
+                    || (u.state === 'UNLIMITED' ? 'Kuota tanpa batas'
+                      : planUsedPercent !== null ? ('Terpakai ' + planUsedPercent + '%')
+                      : qStatus === 'DEPLETED' ? 'Habis'
+                      : qStatus === 'LOW' ? 'Kuota rendah'
+                      : 'Kuota cukup');
                   let planSubtext = (typeof s.statusSubtitle === 'string' && s.statusSubtitle.trim())
                     || (typeof s.status_subtitle === 'string' && s.status_subtitle.trim())
                     || (typeof s.usageRowFooter === 'string' && s.usageRowFooter.trim())
@@ -343,7 +343,7 @@ class AccountWebActivity : AppCompatActivity() {
                       const ms = rawReset > 100000000000 ? rawReset : rawReset * 1000;
                       const d = new Date(ms);
                       if (!Number.isNaN(d.getTime())) {
-                        planSubtext = '将在 ' + (d.getMonth() + 1) + '月' + d.getDate() + '日重置';
+                        planSubtext = 'Reset ' + d.getDate() + '/' + (d.getMonth() + 1);
                       }
                     }
                   }
@@ -359,12 +359,12 @@ class AccountWebActivity : AppCompatActivity() {
                   if (topupVal || (typeof topupTot === 'number' && topupTot > 0)) {
                     extraLabel = (typeof s.topupRowLabel === 'string' && s.topupRowLabel.trim())
                       || (typeof s.topup_row_label === 'string' && s.topup_row_label.trim())
-                      || '额外的使用额度';
+                      || 'Kuota penggunaan tambahan';
                     if (typeof topupTot === 'number' && topupTot > 0 && typeof topupBal === 'number') {
                       extraUsedPercent = Math.max(0, Math.min(100, Math.round(((topupTot - topupBal) / topupTot) * 100)));
                     }
-                    extraValue = topupVal || (extraUsedPercent !== null ? ('已使用 ' + extraUsedPercent + '%') : null);
-                    extraSubtext = '从不过期';
+                    extraValue = topupVal || (extraUsedPercent !== null ? ('Terpakai ' + extraUsedPercent + '%') : null);
+                    extraSubtext = 'Tidak kedaluwarsa';
                   }
                   return {
                     planLabel,
@@ -441,13 +441,13 @@ class AccountWebActivity : AppCompatActivity() {
                     const total = node.total_credits ?? node.monthly_limit ?? node.quota_limit;
                     if (typeof total === 'number' && total > 0) {
                       const pct = Math.max(0, Math.min(100, Math.round((remCredits / total) * 100)));
-                      setQuota('剩余 ' + remCredits + '/' + total, pct);
+                      setQuota('Sisa ' + remCredits + '/' + total, pct);
                     } else {
-                      setQuota('剩余额度 ' + remCredits, null);
+                      setQuota('Sisa kuota ' + remCredits, null);
                     }
                   }
                   if (node.code === 'out_of_credits' || node.error === 'rate_limit_exceeded') {
-                    setQuota('额度已用尽', 0);
+                    setQuota('Kuota habis', 0);
                   }
                   const keys = Object.keys(node);
                   for (let i = 0; i < keys.length && i < 24; i++) {
@@ -1101,7 +1101,7 @@ class AccountWebActivity : AppCompatActivity() {
                 if ((host === 'app.hark.com' || host.endsWith('.hark.com')) && typeof window.__maamRefreshHarkQuota === 'function') {
                   window.__maamRefreshHarkQuota(false);
                 }
-                let qText = isCustom ? '' : '正在同步额度…';
+                let qText = isCustom ? '' : 'Menyinkronkan kuota…';
                 let qPct = -1;
                 let qDetailStr = '';
                 let dObj = isCustom ? null : (window.__maamQuotaDetail || null);
@@ -1122,22 +1122,22 @@ class AccountWebActivity : AppCompatActivity() {
                     const fmtDomReset = (m) => {
                       if (!m || !m[1]) return null;
                       const s = m[1].trim();
-                      return s ? (s.endsWith('重置') ? s : (s + ' 重置')) : null;
+                      return s ? (s.endsWith('Reset') ? s : ('Reset ' + s)) : null;
                     };
                     dObj = dPct !== null
                       ? {
-                          planLabel: '每日上限',
-                          planValue: '已使用 ' + dPct + '%',
+                          planLabel: 'Batas harian',
+                          planValue: 'Terpakai ' + dPct + '%',
                           planSubtext: fmtDomReset(mDailyReset),
                           planUsedPercent: dPct,
-                          extraLabel: mPct !== null ? '每月上限' : null,
-                          extraValue: mPct !== null ? ('已使用 ' + mPct + '%') : null,
+                          extraLabel: mPct !== null ? 'Batas bulanan' : null,
+                          extraValue: mPct !== null ? ('Terpakai ' + mPct + '%') : null,
                           extraSubtext: mPct !== null ? fmtDomReset(mMonthlyReset) : null,
                           extraUsedPercent: mPct
                         }
                       : {
-                          planLabel: '每月上限',
-                          planValue: '已使用 ' + mPct + '%',
+                          planLabel: 'Batas bulanan',
+                          planValue: 'Terpakai ' + mPct + '%',
                           planSubtext: fmtDomReset(mMonthlyReset),
                           planUsedPercent: mPct,
                           extraLabel: null,
@@ -1159,9 +1159,9 @@ class AccountWebActivity : AppCompatActivity() {
                       if (max > 0) {
                         const pct = Math.max(0, Math.min(100, Math.round((cur / max) * 100)));
                         dObj = {
-                          planLabel: 'Hark 用量',
-                          planValue: '已使用 ' + pct + '%',
-                          planSubtext: '当前 ' + cur + ' / ' + max,
+                          planLabel: 'Pemakaian Hark',
+                          planValue: 'Terpakai ' + pct + '%',
+                          planSubtext: 'Saat ini ' + cur + ' / ' + max,
                           planUsedPercent: pct,
                           extraLabel: null,
                           extraValue: null,
@@ -1656,7 +1656,7 @@ class AccountWebActivity : AppCompatActivity() {
                         spec.switchSeq,
                         spec.viewInstanceId,
                         AccountSessionLanguage.text(
-                            "Android WebView Profile 核对不匹配，已阻止加载",
+                            "Profile WebView Android tidak cocok, pemuatan diblokir",
                             "Android WebView profile verification failed",
                         ),
                     )
@@ -1738,7 +1738,7 @@ class AccountWebActivity : AppCompatActivity() {
                             spec.switchSeq,
                             spec.viewInstanceId,
                             AccountSessionLanguage.text(
-                                "顶层页面来源或资料归属核验未通过，已回退管理页",
+                                "Verifikasi sumber halaman atau kepemilikan data gagal, kembali ke halaman pengelola",
                                 "Top-level page origin or profile ownership check failed",
                             ),
                         )
@@ -1773,7 +1773,7 @@ class AccountWebActivity : AppCompatActivity() {
                             spec.switchSeq,
                             spec.viewInstanceId,
                             AccountSessionLanguage.text(
-                                "账号页面已被系统回收，请重新打开",
+                                "Halaman akun ditutup sistem, buka lagi",
                                 "Account page was reclaimed by the system. Please reopen.",
                             ),
                         )
@@ -1912,7 +1912,7 @@ class AccountWebActivity : AppCompatActivity() {
                 spec.switchSeq,
                 spec.viewInstanceId,
                 AccountSessionLanguage.text(
-                    "打开 Android WebView 会话失败: $detail",
+                    "Gagal membuka sesi WebView Android: $detail",
                     "Failed to open Android WebView session: $detail",
                 ),
             )
@@ -1964,7 +1964,7 @@ class AccountWebActivity : AppCompatActivity() {
                 spec.switchSeq,
                 spec.viewInstanceId,
                 AccountSessionLanguage.text(
-                    "Android WebView 无法应用账号代理",
+                    "WebView Android tidak bisa memakai proksi akun",
                     "Android WebView could not apply the account proxy",
                 ),
             )
@@ -2534,7 +2534,7 @@ class AccountWebActivity : AppCompatActivity() {
                 spec.switchSeq,
                 spec.viewInstanceId,
                 AccountSessionLanguage.text(
-                    "Google OAuth 按政策需使用系统浏览器，请使用邮箱/手机号登录，或在账号设置中通过「导入 Cookie」载入登录态",
+                    "Google OAuth wajib memakai browser sistem. Masuk dengan email/nomor HP, atau muat sesi lewat Impor Cookie di pengaturan akun.",
                     "Google OAuth requires the system browser. Sign in with email/phone or import cookies in Account Settings.",
                 ),
                 raw,
@@ -3287,7 +3287,7 @@ class AccountWebActivity : AppCompatActivity() {
             if (runCatching { startActivity(generic) }.isFailure) {
                 showDownloadStatus(
                     text = AccountSessionLanguage.text(
-                        "暂无可直接打开此格式的应用，请点「下载目录」查看",
+                        "Belum ada aplikasi untuk membuka format ini langsung. Ketuk folder Unduhan untuk melihatnya.",
                         "No app can open this file type. Find it in Downloads.",
                     ),
                     canOpen = false,

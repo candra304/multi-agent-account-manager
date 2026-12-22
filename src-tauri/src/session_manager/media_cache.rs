@@ -796,7 +796,7 @@ impl SessionManager {
         .find(|g| g.id == group_id)
         .and_then(|g| g.messages.iter().find(|m| m.id == msg_id))
         .and_then(|m| m.stage_label.as_deref())
-        .is_some_and(|lbl| lbl.starts_with("指挥派单 · R1"));
+        .is_some_and(|lbl| lbl.starts_with("Commander Dispatch · R1"));
     }
     false
   }

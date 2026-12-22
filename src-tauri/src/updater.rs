@@ -1046,7 +1046,7 @@ struct RemoteCommunityConfig {
 
 fn fallback_community_qr() -> CommunityQrInfo {
   CommunityQrInfo {
-    title: "CANDRA Agent Manager".to_string(),
+    title: "Kage Bunshin".to_string(),
     subtitle: "Fork bersih milik Candra — tanpa telemetri, tanpa server penulis asli.".to_string(),
     qr_data_url: None,
     wechat_qr_data_url: None,

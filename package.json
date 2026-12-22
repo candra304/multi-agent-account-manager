@@ -1,7 +1,7 @@
 {
-  "name": "multi-agent-account-manager",
+  "name": "kage-bunshin",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "homepage": "https://github.com/candra304/multi-agent-account-manager",
   "type": "module",
   "scripts": {
