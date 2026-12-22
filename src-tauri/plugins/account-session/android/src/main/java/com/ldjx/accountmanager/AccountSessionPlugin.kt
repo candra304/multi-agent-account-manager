@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -228,6 +229,13 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
         val compActivity = activity as? ComponentActivity ?: return
         backCallbackInstalled = true
         activity.runOnUiThread {
+            // Kage Bunshin: UI utama juga menyusut mengikuti keyboard agar
+            // form tambah akun tidak tertutup IME.
+            runCatching {
+                activity.window.setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                )
+            }
             if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
             runCatching {
                 compActivity.onBackPressedDispatcher.addCallback(

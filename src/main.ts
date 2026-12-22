@@ -32224,7 +32224,7 @@ function installFloatingBackButton(): void {
   btn.style.cssText = [
     "position:fixed",
     "left:12px",
-    "bottom:calc(88px + env(safe-area-inset-bottom, 0px))",
+    "bottom:calc(88px + env(safe-area-inset-bottom, 0px) + var(--ime-bottom, 0px))",
     "z-index:2000",
     "padding:8px 14px",
     "border-radius:999px",
@@ -32254,5 +32254,33 @@ function installFloatingBackButton(): void {
   document.body.appendChild(btn);
 }
 installFloatingBackButton();
+
+// Kage Bunshin: keyboard Android tidak boleh menutupi form input.
+// WebView Tauri edge-to-edge tidak menyusut sendiri saat IME terbuka,
+// jadi tinggi keyboard diukur dari visualViewport dan diteruskan ke CSS
+// (--ime-bottom) agar modal/form bisa di-scroll sampai kolom terakhir,
+// lalu kolom aktif digeser ke tengah area yang terlihat.
+function installKeyboardInsetHandler(): void {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  let lastKb = 0;
+  const apply = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty("--ime-bottom", `${kb}px`);
+    if (kb > 0 && kb !== lastKb) {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
+        window.setTimeout(() => {
+          active.scrollIntoView({ block: "center", behavior: "smooth" });
+        }, 60);
+      }
+    }
+    lastKb = kb;
+  };
+  vv.addEventListener("resize", apply);
+  vv.addEventListener("scroll", apply);
+  apply();
+}
+installKeyboardInsetHandler();
 
 void bootstrap();

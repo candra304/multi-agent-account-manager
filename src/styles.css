@@ -1479,7 +1479,7 @@ body,
   background: rgba(255, 255, 255, 0.84);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  padding: 16px 12px;
+  padding: 16px 12px calc(16px + var(--ime-bottom, 0px));
   display: flex;
   flex-direction: column;
   overflow-y: auto;

@@ -23,6 +23,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.DownloadListener
 import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
@@ -94,6 +95,7 @@ class AccountWebActivity : AppCompatActivity() {
 
     private var currentSpec: AndroidAccountSessionSpec? = null
     private var mainWebView: WebView? = null
+    private var lastImeBottom: Int = 0
     private var committedAuthority: String? = null
     private var popupWebView: WebView? = null
     private var mainInputEnabled: Boolean = false
@@ -1211,6 +1213,11 @@ class AccountWebActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         AccountSessionLanguage.init(this)
         enableEdgeToEdge()
+        // Kage Bunshin: keyboard harus menyusutkan halaman clone, bukan
+        // menutupi form input. Edge-to-edge mematikan adjustResize bawaan
+        // window, jadi mode ini ditegaskan dan insets IME diterapkan
+        // manual sebagai margin bawah di listener insets.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         super.onCreate(savedInstanceState)
         AccountSessionCoordinator.attachActivity(this)
         buildNativeHierarchy()
@@ -1592,8 +1599,34 @@ class AccountWebActivity : AppCompatActivity() {
                 dp(10) + sysBars.right,
                 dp(6),
             )
-            contentFrame.setPadding(sysBars.left, 0, sysBars.right, bottomInset)
-            popupWebContainer.setPadding(sysBars.left, 0, sysBars.right, bottomInset)
+            contentFrame.setPadding(sysBars.left, 0, sysBars.right, 0)
+            popupWebContainer.setPadding(sysBars.left, 0, sysBars.right, 0)
+            // Kage Bunshin: terapkan insets IME sebagai margin bawah kolom
+            // utama dan overlay popup, bukan padding FrameLayout. Padding
+            // pada container tidak menyusutkan WebView MATCH_PARENT di
+            // sebagian perangkat (MIUI), sehingga keyboard menutupi form
+            // dan halaman tidak bisa di-scroll ke kolom input. Margin
+            // memaksa layout menyusut mengikuti keyboard.
+            val columnLp = column.layoutParams as FrameLayout.LayoutParams
+            columnLp.bottomMargin = bottomInset
+            column.layoutParams = columnLp
+            val popupLp = popupOverlayRoot.layoutParams as FrameLayout.LayoutParams
+            popupLp.bottomMargin = bottomInset
+            popupOverlayRoot.layoutParams = popupLp
+            if (ime.bottom > 0 && ime.bottom != lastImeBottom) {
+                // Keyboard baru terbuka/berubah tinggi: geser kolom input
+                // aktif ke tengah area terlihat sesudah layout menyusut.
+                val target = popupWebView ?: mainWebView
+                target?.postDelayed({
+                    target.evaluateJavascript(
+                        "(function(){var el=document.activeElement;" +
+                            "if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||el.isContentEditable)){" +
+                            "el.scrollIntoView({block:'center',behavior:'smooth'});}})()",
+                        null,
+                    )
+                }, 120)
+            }
+            lastImeBottom = ime.bottom
             val lp = downloadBannerRoot.layoutParams as FrameLayout.LayoutParams
             lp.setMargins(sysBars.left + dp(10), 0, sysBars.right + dp(10), bottomInset + dp(10))
             downloadBannerRoot.layoutParams = lp
