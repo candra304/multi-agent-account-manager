@@ -340,7 +340,7 @@ pub fn resolve_pool_http_proxy(
   dynamic_rotating: bool,
 ) -> Result<url::Url, String> {
   if proxies.is_empty() {
-    return Err("代理池内没有可用节点，已阻止直连".to_string());
+    return Err("Tidak ada node yang bisa dipakai di kolam proksi, koneksi langsung diblokir".to_string());
   }
   let map = POOL_ACCOUNT_MAP.get_or_init(|| Mutex::new(HashMap::new()));
   let mut guard = map.lock().map_err(|_| "代理池路由锁异常".to_string())?;
@@ -794,8 +794,8 @@ pub async fn connect_proxied_tcp(
   let Some(ref upstream) = effective_upstream else {
     let stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(&connect_target))
       .await
-      .map_err(|_| "直连目标主机超时".to_string())?
-      .map_err(|e| format!("直连目标主机失败: {e}"))?;
+      .map_err(|_| "Koneksi langsung ke host tujuan kehabisan waktu".to_string())?
+      .map_err(|e| format!("Koneksi langsung ke host tujuan gagal: {e}"))?;
     let _ = stream.set_nodelay(true);
     return Ok(stream);
   };
@@ -1114,7 +1114,7 @@ async fn connect_via_pre_proxy(
   );
   let mut stream = connect_direct_proxy_stream(pre_proxy)
     .await
-    .map_err(|e| format!("连接系统代理({pre_label})失败: {e}"))?;
+    .map_err(|e| format!("Gagal terhubung ke proksi sistem ({pre_label}): {e}"))?;
 
   if is_socks5_scheme(pre_proxy.scheme()) {
     tokio::time::timeout(
@@ -1136,11 +1136,11 @@ async fn connect_via_pre_proxy(
   stream
     .write_all(req.as_bytes())
     .await
-    .map_err(|e| format!("发送系统代理({pre_label}) CONNECT 失败: {e}"))?;
+    .map_err(|e| format!("Gagal mengirim CONNECT ke proksi sistem ({pre_label}): {e}"))?;
   let (resp_buf, resp_end) = tokio::time::timeout(CONNECT_TIMEOUT, read_http_head(&mut stream))
     .await
-    .map_err(|_| format!("读取系统代理({pre_label}) CONNECT 响应超时"))?
-    .map_err(|e| format!("读取系统代理({pre_label})响应失败: {e}"))?;
+    .map_err(|_| format!("Membaca respons CONNECT proksi sistem ({pre_label}) kehabisan waktu"))?
+    .map_err(|e| format!("Gagal membaca respons proksi sistem ({pre_label}): {e}"))?;
   let status_line = std::str::from_utf8(&resp_buf[..resp_end])
     .unwrap_or_default()
     .lines()
@@ -1153,9 +1153,9 @@ async fn connect_via_pre_proxy(
     .unwrap_or(0);
   if !(200..300).contains(&code) {
     if code == 407 {
-      return Err(format!("系统代理({pre_label})需要认证 (407)"));
+      return Err(format!("Proksi sistem ({pre_label}) butuh autentikasi (407)"));
     }
-    return Err(format!("系统代理({pre_label})拒绝转发至 SOCKS5: {status_line}"));
+    return Err(format!("Proksi sistem ({pre_label}) menolak meneruskan ke SOCKS5: {status_line}"));
   }
   Ok(stream)
 }
@@ -1212,7 +1212,7 @@ async fn socks5_handshake_connect<S: AsyncRead + AsyncWrite + Unpin>(
       let ubytes = user.as_bytes();
       let pbytes = pass.as_bytes();
       if ubytes.len() > 255 || pbytes.len() > 255 {
-        return Err("SOCKS5 用户名或密码过长".to_string());
+        return Err("Nama pengguna atau kata sandi SOCKS5 terlalu panjang".to_string());
       }
       let mut auth_req = Vec::with_capacity(3 + ubytes.len() + pbytes.len());
       auth_req.push(0x01);
@@ -1230,7 +1230,7 @@ async fn socks5_handshake_connect<S: AsyncRead + AsyncWrite + Unpin>(
         .await
         .map_err(|e| format!("SOCKS5 认证响应读取失败: {e}"))?;
       if auth_resp[1] != 0x00 {
-        return Err("SOCKS5 用户名或密码错误".to_string());
+        return Err("Nama pengguna atau kata sandi SOCKS5 salah".to_string());
       }
     }
     0xFF => return Err("SOCKS5 服务端拒绝了所有认证方式".to_string()),

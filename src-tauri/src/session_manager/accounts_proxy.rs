@@ -547,10 +547,10 @@ impl SessionManager {
         }
       }
       let route_tag = format!(
-        "池「{}」· {} ({})",
+        "Kolam \"{}\" · {} ({})",
         pool_name,
         node_name,
-        if pinned { "固定" } else { "自动" }
+        if pinned { "tetap" } else { "otomatis" }
       );
       let proxy_str = candidate_url.to_string();
       let mut result = platform::test_account_proxy(&entry_url, &proxy_str).await?;
@@ -567,9 +567,9 @@ impl SessionManager {
           .unwrap_or_default();
         result.exit_ip = Some(ip.clone());
         result.exit_location = loc;
-        result.message = format!("{route_tag} · {} · 出口 IP {ip}{loc_part}", result.message);
+        result.message = format!("{route_tag} · {} · IP keluar {ip}{loc_part}", result.message);
       } else if result.ok {
-        result.message = format!("{route_tag} · {} · 出口 IP 获取超时", result.message);
+        result.message = format!("{route_tag} · {} · cek IP keluar kehabisan waktu", result.message);
       } else {
         result.message = format!("{route_tag} · {}", result.message);
       }
@@ -631,7 +631,7 @@ impl SessionManager {
         .await;
       }
       if !is_socks5_single || sys_pre_proxy.is_none() {
-        return Err("请先在「代理池」中启用并配置全局前置线路代理（SOCKS5 模式未配置前置时可关闭此项以默认走系统代理）".to_string());
+        return Err("Aktifkan dan atur dulu proksi relai global di Kolam Proksi (mode SOCKS5 tanpa relai bisa mematikan opsi ini agar memakai proksi sistem)".to_string());
       }
     }
 
@@ -648,19 +648,19 @@ impl SessionManager {
           Some(p) => format!("{h}:{p}"),
           None => h.to_string(),
         }))
-        .unwrap_or_else(|| "落地".to_string());
+        .unwrap_or_else(|| "tujuan".to_string());
       if let Some(ref sys) = sys_pre_proxy {
         let sys_host = sys.host_str().unwrap_or("system");
         let sys_port = sys.port_or_known_default().unwrap_or(0);
         if proxy_via_relay.unwrap_or(false) {
           Some(format!(
-            "未配全局前置，已走系统代理({sys_host}:{sys_port}) → SOCKS5({landing_target})"
+            "Relai global belum diatur, memakai proksi sistem ({sys_host}:{sys_port}) → SOCKS5({landing_target})"
           ))
         } else {
-          Some(format!("系统代理({sys_host}:{sys_port}) → SOCKS5({landing_target})"))
+          Some(format!("Proksi sistem ({sys_host}:{sys_port}) → SOCKS5({landing_target})"))
         }
       } else {
-        Some(format!("直连 → SOCKS5({landing_target})（未检测到系统代理）"))
+        Some(format!("Langsung → SOCKS5({landing_target}) (proksi sistem tidak terdeteksi)"))
       }
     } else {
       None
@@ -676,9 +676,9 @@ impl SessionManager {
         .unwrap_or_default();
       result.exit_ip = Some(ip.clone());
       result.exit_location = loc;
-      result.message = format!("{} · 出口 IP {ip}{loc_part}", result.message);
+      result.message = format!("{} · IP keluar {ip}{loc_part}", result.message);
     } else if result.ok {
-      result.message = format!("{} · 出口 IP 获取超时", result.message);
+      result.message = format!("{} · cek IP keluar kehabisan waktu", result.message);
     }
     Ok(result)
   }
@@ -1566,7 +1566,7 @@ impl SessionManager {
               .as_deref()
               .and_then(|k| result_map.get(k))
               .cloned()
-              .unwrap_or((false, None, "绑定的代理池或指定节点不可用".to_string()));
+              .unwrap_or((false, None, "Kolam proksi terikat atau node terpilih tidak bisa dipakai".to_string()));
             out.push(AccountProxyHealthResult {
               provider_id: acc.provider_id,
               uuid: acc.uuid,
@@ -1574,7 +1574,7 @@ impl SessionManager {
               ok,
               latency_ms,
               message,
-              route_label: matched_name.map(|name| format!("{} · {} (固定)", pool.name, name)),
+              route_label: matched_name.map(|name| format!("{} · {} (tetap)", pool.name, name)),
             });
             continue;
           }
@@ -1646,7 +1646,7 @@ impl SessionManager {
               "{} · {} ({})",
               pool.name,
               ordered_names[idx],
-              if pinned { "固定" } else { "自动" }
+              if pinned { "tetap" } else { "otomatis" }
             ))
           };
           let ok = ok_count > 0;
@@ -1656,7 +1656,7 @@ impl SessionManager {
             .unwrap_or_default();
           let message = if ok {
             format!(
-              "{route_prefix}代理池「{}」可用 ({}/{} 节点 · {}ms)",
+              "{route_prefix}Kolam proksi \"{}\" bisa dipakai ({}/{} node · {}ms)",
               pool.name,
               ok_count,
               total_nodes,
@@ -1664,9 +1664,9 @@ impl SessionManager {
             )
           } else {
             format!(
-              "{route_prefix}代理池「{}」全部节点不可用：{}",
+              "{route_prefix}Semua node kolam proksi \"{}\" tidak bisa dipakai: {}",
               pool.name,
-              first_err.unwrap_or_else(|| "连接失败".to_string())
+              first_err.unwrap_or_else(|| "Koneksi gagal".to_string())
             )
           };
           out.push(AccountProxyHealthResult {
@@ -1686,7 +1686,7 @@ impl SessionManager {
           let (ok, latency_ms, message) = result_map
             .get(chained.as_str())
             .cloned()
-            .unwrap_or((false, None, "中转链式代理未检测到状态".to_string()));
+            .unwrap_or((false, None, "Status proksi rantai relai tidak terdeteksi".to_string()));
           out.push(AccountProxyHealthResult {
             provider_id: acc.provider_id,
             uuid: acc.uuid,
@@ -1694,7 +1694,7 @@ impl SessionManager {
             ok,
             latency_ms,
             message,
-            route_label: Some("中转 → 落地代理".to_string()),
+            route_label: Some("Relai → proksi tujuan".to_string()),
           });
           continue;
         }
@@ -1711,7 +1711,7 @@ impl SessionManager {
         let (ok, latency_ms, message) = result_map
           .get(&resolved_single)
           .cloned()
-          .unwrap_or((false, None, "未检测到代理状态".to_string()));
+          .unwrap_or((false, None, "Status proksi tidak terdeteksi".to_string()));
         out.push(AccountProxyHealthResult {
           provider_id: acc.provider_id,
           uuid: acc.uuid,
@@ -1728,7 +1728,7 @@ impl SessionManager {
           configured: false,
           ok: true,
           latency_ms: None,
-          message: "未配置独立代理（使用系统网络）".to_string(),
+          message: "Proksi khusus belum diatur (memakai jaringan sistem)".to_string(),
           route_label: None,
         });
       }

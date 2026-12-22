@@ -2217,9 +2217,9 @@ pub(crate) fn apply_probe_route_info(
       .unwrap_or_default();
     result.exit_ip = Some(ip.clone());
     result.exit_location = loc;
-    result.message = format!("{route_tag} · {} · 出口 IP {ip}{loc_part}", result.message);
+    result.message = format!("{route_tag} · {} · IP keluar {ip}{loc_part}", result.message);
   } else if result.ok {
-    result.message = format!("{route_tag} · {} · 出口 IP 获取超时", result.message);
+    result.message = format!("{route_tag} · {} · cek IP keluar kehabisan waktu", result.message);
   } else {
     result.message = format!("{route_tag} · {}", result.message);
   }
@@ -3233,7 +3233,7 @@ mod desktop_runtime {
         .and_then(|lines| lines.last().cloned())
       {
         if !result.message.contains(&hint) {
-          result.message = format!("{} · 内核日志: {hint}", result.message);
+          result.message = format!("{} · log inti: {hint}", result.message);
         }
       }
     }
@@ -3243,8 +3243,8 @@ mod desktop_runtime {
         Some(p) => format!("{h}:{p}"),
         None => h.to_string(),
       }))
-      .unwrap_or_else(|| "落地代理".to_string());
-    let route_tag = format!("中转({}) → 落地({landing_target})", relay_spec.label);
+      .unwrap_or_else(|| "proksi tujuan".to_string());
+    let route_tag = format!("Relai ({}) → tujuan ({landing_target})", relay_spec.label);
     Ok(apply_probe_route_info(result, &route_tag, exit_info))
   }
 
@@ -3264,7 +3264,7 @@ mod desktop_runtime {
       None
     };
     if let Err(err) = check_nodes_subset(&rt_dir, &bin, &[node], bypass_iface.as_deref(), enable_ipv6) {
-      return Err(format!("节点「{}」未通过 sing-box 校验：{err}", node.name));
+      return Err(format!("Node \"{}\" tidak lulus verifikasi sing-box: {err}", node.name));
     }
 
     let port = *allocate_free_ports(1)?
@@ -3325,7 +3325,7 @@ mod desktop_runtime {
         .and_then(|lines| lines.last().cloned())
       {
         if !result.message.contains(&hint) {
-          result.message = format!("{} · 内核日志: {hint}", result.message);
+          result.message = format!("{} · log inti: {hint}", result.message);
         }
       }
     }
@@ -3363,7 +3363,7 @@ mod desktop_runtime {
       for (i, reason) in invalid_idx {
         let node = active[i];
         let label = format!("[{}] {}", node.protocol.to_ascii_uppercase(), node.name);
-        invalid_results.push((node.id.clone(), label, Err(format!("节点配置无效: {reason}"))));
+        invalid_results.push((node.id.clone(), label, Err(format!("Konfigurasi node tidak valid: {reason}"))));
       }
       valid_idx.into_iter().map(|i| active[i]).collect()
     };
@@ -3409,7 +3409,7 @@ mod desktop_runtime {
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(8));
     let mut tasks = Vec::with_capacity(valid_nodes.len());
     let bypass_tag = if bypass_iface.is_some() {
-      "（已绕过 TUN）"
+      " (TUN dilewati)"
     } else {
       ""
     };
@@ -3421,7 +3421,7 @@ mod desktop_runtime {
       let suffix = bypass_tag.to_string();
       tasks.push(tokio::spawn(async move {
         let _permit = permit_sem.acquire_owned().await;
-        let mut final_res: Result<(u64, String), String> = Err("节点连接超时".to_string());
+        let mut final_res: Result<(u64, String), String> = Err("Koneksi node kehabisan waktu".to_string());
         for probe_encoded in PROBE_URLS {
           let api_url = format!(
             "http://127.0.0.1:{clash_api_port}/proxies/out_{idx}/delay?url={probe_encoded}&timeout=6000"
@@ -3432,32 +3432,32 @@ mod desktop_runtime {
               let body: Value = resp.json().await.unwrap_or(Value::Null);
               if status.is_success() {
                 if let Some(delay) = body.get("delay").and_then(|v| v.as_u64()).filter(|d| *d > 0) {
-                  final_res = Ok((delay, format!("节点连通 · 延迟 {delay}ms{suffix}")));
+                  final_res = Ok((delay, format!("Node terhubung · latensi {delay}ms{suffix}")));
                   break;
                 }
-                final_res = Err("测速未返回有效延迟".to_string());
+                final_res = Err("Tes kecepatan tidak mengembalikan latensi yang valid".to_string());
               } else {
                 let msg = body
                   .get("message")
                   .and_then(|v| v.as_str())
                   .unwrap_or("");
                 final_res = if status.as_u16() == 504 || msg.eq_ignore_ascii_case("Timeout") {
-                  Err("节点连接超时".to_string())
+                  Err("Koneksi node kehabisan waktu".to_string())
                 } else if !msg.is_empty() {
-                  Err(format!("节点不可用: {msg}"))
+                  Err(format!("Node tidak bisa dipakai: {msg}"))
                 } else {
-                  Err(format!("节点不可用 (HTTP {})", status.as_u16()))
+                  Err(format!("Node tidak bisa dipakai (HTTP {})", status.as_u16()))
                 };
               }
             }
             Err(err) => {
               let is_connect = err.is_connect();
               final_res = if err.is_timeout() {
-                Err("本地测速响应超时".to_string())
+                Err("Respons tes kecepatan lokal kehabisan waktu".to_string())
               } else if is_connect {
-                Err("本地测速进程连接失败".to_string())
+                Err("Koneksi proses tes kecepatan lokal gagal".to_string())
               } else {
-                Err(format!("测速请求失败: {}", err.without_url()))
+                Err(format!("Permintaan tes kecepatan gagal: {}", err.without_url()))
               };
               if is_connect {
                 break;
@@ -3509,7 +3509,7 @@ mod desktop_runtime {
       for (i, reason) in invalid_idx {
         let node = active[i];
         let label = format!("[{}] {}", node.protocol.to_ascii_uppercase(), node.name);
-        invalid_results.push((node.id.clone(), label, Err(format!("节点配置无效: {reason}"))));
+        invalid_results.push((node.id.clone(), label, Err(format!("Konfigurasi node tidak valid: {reason}"))));
       }
       valid_idx.into_iter().map(|i| active[i]).collect()
     };
@@ -3519,7 +3519,7 @@ mod desktop_runtime {
     }
 
     let bypass_tag = if bypass_iface.is_some() {
-      "（已绕过 TUN）"
+      " (TUN dilewati)"
     } else {
       ""
     };
@@ -3723,7 +3723,7 @@ pub async fn probe_chained_proxy_temp(
   _entry_url: &str,
   _enable_ipv6: bool,
 ) -> Result<crate::platform::ProxyTestResult, String> {
-  Err("当前平台不支持内置 sing-box 二级链式代理测试".to_string())
+  Err("Platform ini tidak mendukung tes proksi rantai sing-box bawaan".to_string())
 }
 
 #[cfg(not(any(desktop, mobile)))]
