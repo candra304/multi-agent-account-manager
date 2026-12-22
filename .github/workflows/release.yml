@@ -33,6 +33,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Read app version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "Kage Bunshin v$version"
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -138,11 +143,17 @@ jobs:
             --ks "$keystore" --ks-key-alias "$alias" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-            --out "$RUNNER_TEMP/kage-bunshin-v1.0.1.apk" "$aligned"
+            --out "$RUNNER_TEMP/kage-bunshin-v$APP_VERSION.apk" "$aligned"
       - name: Verify APK signature and 16KB alignment
         run: |
-          apk="$RUNNER_TEMP/kage-bunshin-v1.0.1.apk"
+          apk="$RUNNER_TEMP/kage-bunshin-v$APP_VERSION.apk"
           test -f "$apk"
+          badging=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt2" dump badging "$apk")
+          echo "$badging" | grep -E "^package:|^application-label" || true
+          echo "$badging" | grep -q "application-label:'Kage Bunshin'"
+          if echo "$badging" | grep -E "application-label[^:]*:'(Diehao|CANDRA Agent Manager)'" ; then
+            echo "Old launcher name still in APK" >&2; exit 1
+          fi
           verify_out=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose "$apk")
           echo "$verify_out"
           echo "$verify_out" | grep -q "Verified using v1 scheme (JAR signing): true"
@@ -171,17 +182,17 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v7
         with:
-          name: kage-bunshin-v1.0.1
-          path: ${{ runner.temp }}/kage-bunshin-v1.0.1.apk
+          name: kage-bunshin-v${{ env.APP_VERSION }}
+          path: ${{ runner.temp }}/kage-bunshin-v${{ env.APP_VERSION }}.apk
           if-no-files-found: error
       - name: Publish GitHub Release asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk="$RUNNER_TEMP/kage-bunshin-v1.0.1.apk"
-          notes="Kage Bunshin v1.0.1 — fork bersih milik Candra dari Multi-Agent Account Manager v0.9.11 (Apache-2.0). Tanpa telemetri, tanpa server penulis asli, tanpa modul Pro tertutup. Lihat ENDPOINT-AUDIT.md."
-          if gh release view v1.0.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.0.1 "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+          apk="$RUNNER_TEMP/kage-bunshin-v$APP_VERSION.apk"
+          notes="Kage Bunshin v$APP_VERSION — fork bersih milik Candra dari Multi-Agent Account Manager v0.9.11 (Apache-2.0). Nama launcher Kage Bunshin, tampilan Bahasa Indonesia tanpa teks Mandarin. Tanpa telemetri, tanpa server penulis asli, tanpa modul Pro tertutup. Lihat ENDPOINT-AUDIT.md."
+          if gh release view "v$APP_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "v$APP_VERSION" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create v1.0.1 "$apk" --repo "$GITHUB_REPOSITORY" --title "Kage Bunshin v1.0.1" --notes "$notes"
+            gh release create "v$APP_VERSION" "$apk" --repo "$GITHUB_REPOSITORY" --title "Kage Bunshin v$APP_VERSION" --notes "$notes"
           fi
