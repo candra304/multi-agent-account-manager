@@ -912,7 +912,7 @@ async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
             .replace(/\s+/g, " ")
             .trim();
           if (line) {
-            const part = `--- 第 ${pageNum} 页 ---\n${line}`;
+            const part = `--- Halaman ${pageNum} ---\n${line}`;
             chunks.push(part);
             totalLen += part.length;
             if (totalLen >= 50_000) break;
@@ -922,7 +922,7 @@ async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
         }
       }
       if (pdf.numPages > maxPages && chunks.length > 0) {
-        chunks.push(`...（PDF 共 ${pdf.numPages} 页，已提取前 ${maxPages} 页）`);
+        chunks.push(`...(PDF total ${pdf.numPages} halaman, diambil ${maxPages} halaman pertama)`);
       }
       return chunks.join("\n\n").slice(0, 50_000);
     } finally {
@@ -1937,18 +1937,18 @@ function isUnsupportedProviderId(
 
 const GROUP_SKILL_PRESETS: Array<Omit<GroupSharedSkill, "id" | "enabled">> = [
   {
-    name: "极致简洁中文",
-    description: "约束各成员直接给结论和关键点，禁止寒暄和铺垫。",
+    name: "Ringkas Bahasa Indonesia",
+    description: "Minta setiap anggota langsung memberi kesimpulan dan poin utama, tanpa basa-basi.",
     content: "Selalu balas dalam Bahasa Indonesia; langsung beri kesimpulan, dasar utama, dan langkah yang bisa dijalankan, tanpa basa-basi dan pengantar berlebih.",
   },
   {
-    name: "架构与风险评审",
-    description: "从稳定性、边界情况、安全性和性能四个维度输出意见。",
+    name: "Tinjauan Arsitektur dan Risiko",
+    description: "Tinjau dari stabilitas, kasus batas, keamanan, dan performa.",
     content: "Saat menganalisis solusi teknis, prioritaskan kasus batas, persaingan konkurensi, keamanan izin, dan pemakaian sumber daya; sebutkan kompromi dan risiko potensial dengan jelas.",
   },
   {
-    name: "交叉事实核查",
-    description: "要求先指出前序发言或前提中的漏洞，再补充新结论。",
+    name: "Pemeriksaan Fakta Silang",
+    description: "Tunjukkan celah pada ucapan atau asumsi sebelumnya dulu, baru beri kesimpulan baru.",
     content: "Jika konteks bersama atau ucapan anggota sebelumnya mengandung pertentangan, celah asumsi, atau kelalaian, tunjukkan dan perbaiki dulu, baru beri penilaian tambahan.",
   },
 ];
@@ -4384,9 +4384,9 @@ async function openSpecialThanksModal(force = false): Promise<void> {
         kind: "thanks",
         loading: false,
         data: {
-          title: "特别感谢",
-          subtitle: "感谢每一位赞赏与支持「叠号」的朋友",
-          footerTip: "排名不分先后，名单持续更新中；头像与昵称从远端配置实时同步。",
+          title: "Terima kasih khusus",
+          subtitle: "Terima kasih kepada semua yang mendukung Kage Bunshin",
+          footerTip: "Urutan tidak menunjukkan peringkat dan daftar terus diperbarui.",
           updatedAt: null,
           qq: [],
           wechat: [],
@@ -10714,10 +10714,10 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <label class="setting-row" for="modal-translation-lang">
           <span class="setting-label">${tHtml("接收消息默认译为")}</span>
           <select id="modal-translation-lang" class="modal-input setting-select" ${saving ? "disabled" : ""}>
-            <option value="zh-CN" ${modal.translationTargetLang === "zh-CN" ? "selected" : ""}>简体中文 (zh-CN)</option>
+            <option value="zh-CN" ${modal.translationTargetLang === "zh-CN" ? "selected" : ""}>Mandarin Sederhana (zh-CN)</option>
             <option value="en" ${modal.translationTargetLang === "en" ? "selected" : ""}>English (en)</option>
-            <option value="ja" ${modal.translationTargetLang === "ja" ? "selected" : ""}>日本語 (ja)</option>
-            <option value="ko" ${modal.translationTargetLang === "ko" ? "selected" : ""}>한국어 (ko)</option>
+            <option value="ja" ${modal.translationTargetLang === "ja" ? "selected" : ""}>Jepang (ja)</option>
+            <option value="ko" ${modal.translationTargetLang === "ko" ? "selected" : ""}>Korea (ko)</option>
             <option value="es" ${modal.translationTargetLang === "es" ? "selected" : ""}>Español (es)</option>
           </select>
         </label>
@@ -10725,9 +10725,9 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <span class="setting-label">${tHtml("已是默认语言时互译为（含输入框）")}</span>
           <select id="modal-translation-secondary-lang" class="modal-input setting-select" ${saving ? "disabled" : ""}>
             <option value="en" ${modal.translationSecondaryLang === "en" ? "selected" : ""}>English (en)</option>
-            <option value="zh-CN" ${modal.translationSecondaryLang === "zh-CN" ? "selected" : ""}>简体中文 (zh-CN)</option>
-            <option value="ja" ${modal.translationSecondaryLang === "ja" ? "selected" : ""}>日本語 (ja)</option>
-            <option value="ko" ${modal.translationSecondaryLang === "ko" ? "selected" : ""}>한국어 (ko)</option>
+            <option value="zh-CN" ${modal.translationSecondaryLang === "zh-CN" ? "selected" : ""}>Mandarin Sederhana (zh-CN)</option>
+            <option value="ja" ${modal.translationSecondaryLang === "ja" ? "selected" : ""}>Jepang (ja)</option>
+            <option value="ko" ${modal.translationSecondaryLang === "ko" ? "selected" : ""}>Korea (ko)</option>
             <option value="es" ${modal.translationSecondaryLang === "es" ? "selected" : ""}>Español (es)</option>
           </select>
         </label>
@@ -11815,7 +11815,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                 <div class="skill-card-head">
                   <label class="skill-toggle-label">
                     <input type="checkbox" data-toggle-skill-id="${escapeHtml(s.id)}" ${s.enabled ? "checked" : ""} ${saving ? "disabled" : ""} />
-                    <span class="skill-card-name">${escapeHtml(s.name)}</span>
+                    <span class="skill-card-name">${escapeHtml(t(s.name))}</span>
                   </label>
                   <div class="skill-card-ops">
                     <button class="mini-btn" data-edit-skill-id="${escapeHtml(s.id)}" type="button" ${saving ? "disabled" : ""}>${tHtml("编辑")}</button>
@@ -12339,7 +12339,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               const testBadge = testRes
                 ? testRes.ok
                   ? `<div class="mcp-test-ok">${tHtml("已发现 {0} 个工具：{1}", testRes.tools.length, escapeHtml(testRes.tools.map((x) => x.name).slice(0, 6).join(", ")))}</div>`
-                  : `<div class="mcp-test-err">${escapeHtml(testRes.error || t("连接失败"))}</div>`
+                  : `<div class="mcp-test-err">${escapeHtml(tBackend(testRes.error || t("连接失败")))}</div>`
                 : "";
               return `
                 <div class="ext-agent-card mcp-server-row">
@@ -12467,7 +12467,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               const testHtml = testRes
                 ? testRes.ok
                   ? `<div class="mcp-test-ok">${tHtml("连通正常：{0}（{1}ms）· {2}", escapeHtml(testRes.accountLabel || ""), testRes.latencyMs, escapeHtml(testRes.replyPreview || "OK"))}</div>`
-                  : `<div class="mcp-test-err">${escapeHtml(testRes.error || t("测试失败"))}</div>`
+                  : `<div class="mcp-test-err">${escapeHtml(tBackend(testRes.error || t("测试失败")))}</div>`
                 : "";
               const membersHtml = pool.accountKeys
                 .map((k) => {
@@ -14475,7 +14475,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
       ? lastMsg.role === "user"
         ? t("我: {0}", lastMsg.content)
         : lastMsg.content.trim() ||
-          (lastMsg.status === "error" ? t("[失败] {0}", lastMsg.error ?? t("发送失败")) : t("正在回复…"))
+          (lastMsg.status === "error" ? t("[失败] {0}", lastMsg.error ? tBackend(lastMsg.error) : t("发送失败")) : t("正在回复…"))
       : ext.kind === "openai_api"
         ? ext.model || ext.baseUrl || "OpenAI API"
         : `${ext.command} ${ext.args.join(" ")}`.trim() || t("本地 CLI");
@@ -15181,7 +15181,7 @@ function extractDiehaoWorkflowSpecs(text: string): Array<{
       };
       if (Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
         results.push({
-          name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : "AI 生成工作流",
+          name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : t("AI 生成工作流"),
           nodes: parsed.nodes as Array<{ kind: string; title?: string; prompt?: string }>,
           edges: Array.isArray(parsed.edges) ? (parsed.edges as Array<{ from: string; to: string }>) : undefined,
           rawJson: raw,
@@ -15397,7 +15397,7 @@ function renderHistory({ owner, before, history }: ReturnType<typeof chatPage>):
       <div class="group-msg-col">
         <div class="group-msg-head">${escapeHtml(name)} · ${escapeHtml(formatChatDividerTime(message.createdAtMs))}</div>
         <div class="group-bubble ${role}">
-          <div class="group-msg-text md-rendered">${renderMessageTextWithMentions(content || message.error || "", [])}</div>
+          <div class="group-msg-text md-rendered">${renderMessageTextWithMentions(content || (message.error ? tBackend(message.error) : ""), [])}</div>
           ${renderMessageMediaHtml(message.media ?? [])}
         </div>
       </div>
@@ -16710,7 +16710,7 @@ function isAsciiWordChar(ch: string | undefined): boolean {
   return Boolean(ch && /^[A-Za-z0-9_]$/.test(ch));
 }
 
-const ALL_MENTION_KEYWORDS = ["全体成员", "所有人", "全体", "all"];
+const ALL_MENTION_KEYWORDS = ["semua", "全体成员", "所有人", "全体", "all"];
 
 function memberProviderTag(providerId: string): string {
   if (providerId === "muse") return "Muse";
@@ -17597,7 +17597,7 @@ function renderGroupMessagesHtml(
                           ? `<span class="group-status-pill err">${unconfirmed ? tHtml("提交待确认") : tHtml("发送受阻")}</span>`
                           : "";
             const stagePill = msg.stageLabel
-              ? `<span class="group-stage-pill">${escapeHtml(msg.stageLabel)}</span>`
+              ? `<span class="group-stage-pill">${escapeHtml(tBackend(msg.stageLabel))}</span>`
               : "";
 
             const mediaItems = msg.media ?? [];
@@ -22383,7 +22383,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           {
             label: t("全体成员"),
             sub: t("向全部有效成员转发"),
-            insert: getLanguage() === "en" ? "all" : "全体成员",
+            insert: getLanguage() === "en" ? "all" : "semua",
           },
           ...groupByMemberCategory(
             state,
@@ -30998,7 +30998,7 @@ async function bootstrap(): Promise<void> {
           "```diehao-workflow",
           '{"name":"Nama alur kerja","nodes":[{"key":"n1","kind":"text","title":"Skrip","prompt":"..."},{"key":"n2","kind":"ai_image","title":"Buat gambar","prompt":"...","candidate_count":2,"aspect_ratio":"9:16"},{"key":"n3","kind":"ai_video","title":"Gambar ke video","prompt":"...","duration_secs":10,"aspect_ratio":"9:16"},{"key":"n4","kind":"export","title":"Ekspor"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"},{"from":"n3","to":"n4"}]}',
           "```",
-          "我的需求是：",
+          "Kebutuhan saya:",
         ].join("\n");
         inputEl.value = inputEl.value.trim() ? `${inputEl.value.trim()}\n\n${tpl}` : tpl;
         inputEl.dispatchEvent(new Event("input", { bubbles: true }));
@@ -32207,5 +32207,52 @@ function bindImChannelEvents(): void {
     }
     return false;
   };
+
+// Kage Bunshin: tombol Kembali melayang, selalu tampil di semua keadaan
+// (semua tab, modal, dan layar) pada APK mobile. Menempel di body agar
+// tidak ikut terhapus render(). Klik memanggil logika back yang sudah ada;
+// bila sudah di beranda (handler false) kembali ke tab Pesan, tidak keluar.
+function installFloatingBackButton(): void {
+  const ua = navigator.userAgent || "";
+  const isMobileUa = /Android|iPhone|iPad|iPod/i.test(ua);
+  if (!isMobileUa || document.getElementById("maam-floating-back")) return;
+  const btn = document.createElement("button");
+  btn.id = "maam-floating-back";
+  btn.type = "button";
+  btn.textContent = "← Kembali";
+  btn.setAttribute("aria-label", "Kembali");
+  btn.style.cssText = [
+    "position:fixed",
+    "left:12px",
+    "bottom:calc(88px + env(safe-area-inset-bottom, 0px))",
+    "z-index:2000",
+    "padding:8px 14px",
+    "border-radius:999px",
+    "border:1px solid rgba(148,163,184,0.45)",
+    "background:rgba(15,23,42,0.72)",
+    "color:#f8fafc",
+    "font-size:13px",
+    "font-weight:600",
+    "line-height:1",
+    "box-shadow:0 4px 14px rgba(0,0,0,0.35)",
+    "backdrop-filter:blur(6px)",
+    "-webkit-backdrop-filter:blur(6px)",
+    "cursor:pointer",
+    "touch-action:manipulation",
+  ].join(";");
+  btn.addEventListener("click", () => {
+    const handler = (window as unknown as { __maamHandleAndroidBack?: () => boolean })
+      .__maamHandleAndroidBack;
+    const handled = handler ? handler() : false;
+    if (!handled) {
+      mobileTab = "messages";
+      mobileQuickMenuOpen = false;
+      mobileGroupListOpen = false;
+      render();
+    }
+  });
+  document.body.appendChild(btn);
+}
+installFloatingBackButton();
 
 void bootstrap();

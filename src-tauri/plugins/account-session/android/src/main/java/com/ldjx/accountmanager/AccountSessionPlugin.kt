@@ -74,7 +74,7 @@ internal object AccountSessionLanguage {
         return raw
             .replace("小豆 · 豆包", "Xiaodou · Doubao")
             .replace("小豆", "Xiaodou")
-            .replace("已登录账号", "Signed-in account")
+            .replace("已登录账号", "Akun yang masuk")
     }
 }
 
@@ -247,7 +247,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                                             lastBackPressMs = now
                                             Toast.makeText(
                                                 activity,
-                                                AccountSessionLanguage.text("再按一次返回退出应用", "Press back again to exit"),
+                                                AccountSessionLanguage.text("再按一次返回退出应用", "Tekan kembali sekali lagi untuk keluar"),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -326,7 +326,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 invoke.resolve(ret)
             } catch (t: Throwable) {
-                invoke.reject(t.message ?: AccountSessionLanguage.text("检测 Android WebView 能力异常", "Failed to check Android WebView capabilities"))
+                invoke.reject(t.message ?: AccountSessionLanguage.text("检测 Android WebView 能力异常", "Gagal memeriksa kemampuan Android WebView"))
             }
         }
     }
@@ -342,13 +342,13 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         if (args.isColdStart) {
                             val allNames = ProfileStore.getInstance().allProfileNames
                             if (!allNames.contains(args.uuid)) {
-                                invoke.reject(AccountSessionLanguage.text("已提交账号的 Profile 不存在", "Account profile does not exist"))
+                                invoke.reject(AccountSessionLanguage.text("已提交账号的 Profile 不存在", "Profil akun tidak ada"))
                                 return@runOnUiThread
                             }
                         }
                     } else {
                         if (args.isColdStart && !LegacyCookieVault.allProfileNames(activity).contains(args.uuid)) {
-                            invoke.reject(AccountSessionLanguage.text("已提交账号的 Profile 不存在", "Account profile does not exist"))
+                            invoke.reject(AccountSessionLanguage.text("已提交账号的 Profile 不存在", "Profil akun tidak ada"))
                             return@runOnUiThread
                         }
                         LegacyCookieVault.ensureProfile(activity, args.uuid)
@@ -373,7 +373,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
 
                     val existing = AccountSessionCoordinator.beginSession(spec)
                     if (!AccountSessionCoordinator.isCurrent(spec.switchSeq, spec.viewInstanceId)) {
-                        invoke.reject(AccountSessionLanguage.text("切换请求已过期", "Switch request expired"))
+                        invoke.reject(AccountSessionLanguage.text("切换请求已过期", "Permintaan beralih kedaluwarsa"))
                         return@runOnUiThread
                     }
                     if (existing != null && !existing.isFinishing && !existing.isDestroyed) {
@@ -387,12 +387,12 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                     invoke.resolve(JSObject())
                 } catch (t: Throwable) {
                     val detail = t.message ?: t.javaClass.simpleName
-                    invoke.reject(AccountSessionLanguage.text("打开账号会话失败: $detail", "Failed to open account session: $detail"))
+                    invoke.reject(AccountSessionLanguage.text("打开账号会话失败: $detail", "Gagal membuka sesi akun: $detail"))
                 }
             }
         } catch (t: Throwable) {
             val detail = t.message ?: t.javaClass.simpleName
-            invoke.reject(AccountSessionLanguage.text("打开账号会话失败: $detail", "Failed to open account session: $detail"))
+            invoke.reject(AccountSessionLanguage.text("打开账号会话失败: $detail", "Gagal membuka sesi akun: $detail"))
         }
     }
 
@@ -438,7 +438,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                     return@runOnUiThread
                 }
                 if (AccountSessionCoordinator.isUuidActive(args.uuid)) {
-                    invoke.reject(AccountSessionLanguage.text("目标 Profile 视图尚未销毁", "Target profile view is still active"))
+                    invoke.reject(AccountSessionLanguage.text("目标 Profile 视图尚未销毁", "Tampilan profil target masih aktif"))
                     return@runOnUiThread
                 }
                 RecentAccountPages.discardProfile(args.uuid)
@@ -446,13 +446,13 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 if (store.allProfileNames.contains(args.uuid)) {
                     val deleted = store.deleteProfile(args.uuid)
                     if (!deleted) {
-                        invoke.reject(AccountSessionLanguage.text("系统 Profile 正在被占用，待下次启动重试", "System profile is busy; retry after restart"))
+                        invoke.reject(AccountSessionLanguage.text("系统 Profile 正在被占用，待下次启动重试", "Profil sistem sibuk; coba lagi setelah restart"))
                         return@runOnUiThread
                     }
                 }
                 invoke.resolve(JSObject())
             } catch (t: Throwable) {
-                invoke.reject(t.message ?: AccountSessionLanguage.text("删除 Android Profile 失败", "Failed to delete Android profile"))
+                invoke.reject(t.message ?: AccountSessionLanguage.text("删除 Android Profile 失败", "Gagal menghapus profil Android"))
             }
         }
     }
@@ -471,12 +471,12 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         ?.cookieManager?.getCookie(args.url)
                 }
                 if (cookies.isNullOrEmpty()) {
-                    invoke.reject(AccountSessionLanguage.text("该账号暂无可复制的 Cookie，请先登录", "No cookies to copy yet. Please sign in first."))
+                    invoke.reject(AccountSessionLanguage.text("该账号暂无可复制的 Cookie，请先登录", "Belum ada Cookie untuk disalin. Silakan masuk terlebih dahulu."))
                     return@runOnUiThread
                 }
                 val clipboard = activity.getSystemService(ClipboardManager::class.java)
                 if (clipboard == null) {
-                    invoke.reject(AccountSessionLanguage.text("无法写入系统剪贴板，请重试", "Failed to write to clipboard. Please retry."))
+                    invoke.reject(AccountSessionLanguage.text("无法写入系统剪贴板，请重试", "Gagal menulis ke papan klip. Silakan coba lagi."))
                     return@runOnUiThread
                 }
                 val clip = ClipData.newPlainText("Cookie", cookies)
@@ -488,7 +488,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 clipboard.setPrimaryClip(clip)
                 invoke.resolve(JSObject())
             } catch (error: Throwable) {
-                invoke.reject(AccountSessionLanguage.text("复制 Cookie 失败，请稍后重试", "Failed to copy cookies. Please retry later."))
+                invoke.reject(AccountSessionLanguage.text("复制 Cookie 失败，请稍后重试", "Gagal menyalin cookie. Coba lagi nanti."))
             }
         }
     }
@@ -537,7 +537,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                     }
                 }
                 if (pairs.isEmpty()) {
-                    invoke.reject(AccountSessionLanguage.text("未生成可写入 Android 容器的 Cookie，请检查格式", "No valid cookies found for Android profile. Check format."))
+                    invoke.reject(AccountSessionLanguage.text("未生成可写入 Android 容器的 Cookie，请检查格式", "Tidak ditemukan Cookie valid untuk profil Android. Periksa format."))
                     return@runOnUiThread
                 }
                 RecentAccountPages.discardProfile(args.uuid)
@@ -592,7 +592,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                     }
                 }
             } catch (error: Throwable) {
-                invoke.reject(AccountSessionLanguage.text("导入 Cookie 失败，请检查格式后重试", "Failed to import cookies. Check format and retry."))
+                invoke.reject(AccountSessionLanguage.text("导入 Cookie 失败，请检查格式后重试", "Gagal mengimpor cookie. Periksa format dan coba lagi."))
             }
         }
     }
@@ -701,7 +701,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 invoke.resolve(ret)
             } catch (error: Throwable) {
-                invoke.reject(AccountSessionLanguage.text("导出 Cookie 失败，请稍后重试", "Failed to export cookies. Please retry later."))
+                invoke.reject(AccountSessionLanguage.text("导出 Cookie 失败，请稍后重试", "Gagal mengekspor cookie. Coba lagi nanti."))
             }
         }
     }
@@ -714,7 +714,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 val uri = Uri.parse(args.url)
                 val scheme = uri.scheme?.lowercase() ?: ""
                 if (scheme != "http" && scheme != "https") {
-                    invoke.reject(AccountSessionLanguage.text("仅允许打开 http/https 外部链接", "Only http/https external URLs are allowed"))
+                    invoke.reject(AccountSessionLanguage.text("仅允许打开 http/https 外部链接", "Hanya URL eksternal http/https yang diizinkan"))
                     return@runOnUiThread
                 }
                 val intent = Intent(Intent.ACTION_VIEW, uri).apply {
@@ -724,7 +724,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 activity.startActivity(intent)
                 invoke.resolve(JSObject())
             } catch (t: Throwable) {
-                invoke.reject(t.message ?: AccountSessionLanguage.text("无法调用系统浏览器打开链接", "Failed to open URL in system browser"))
+                invoke.reject(t.message ?: AccountSessionLanguage.text("无法调用系统浏览器打开链接", "Gagal membuka URL di browser sistem"))
             }
         }
     }
@@ -737,7 +737,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 val uri = Uri.parse(args.url)
                 val scheme = uri.scheme?.lowercase() ?: ""
                 if (scheme != "http" && scheme != "https") {
-                    invoke.reject(AccountSessionLanguage.text("仅允许打开 http/https 授权链接", "Only http/https authorization URLs are allowed"))
+                    invoke.reject(AccountSessionLanguage.text("仅允许打开 http/https 授权链接", "Hanya URL otorisasi http/https yang diizinkan"))
                     return@runOnUiThread
                 }
                 val customTabPkg = runCatching {
@@ -766,7 +766,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 invoke.resolve(JSObject())
             } catch (t: Throwable) {
-                invoke.reject(t.message ?: AccountSessionLanguage.text("无法打开授权弹窗", "Unable to open auth tab"))
+                invoke.reject(t.message ?: AccountSessionLanguage.text("无法打开授权弹窗", "Tidak dapat membuka tab autentikasi"))
             }
         }
     }
@@ -790,7 +790,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                             if (n <= 0) break
                             totalRead += n
                             if (totalRead > 2 * 1024 * 1024) {
-                                throw IllegalStateException(AccountSessionLanguage.text("响应内容过大", "Response body too large"))
+                                throw IllegalStateException(AccountSessionLanguage.text("响应内容过大", "Isi respons terlalu besar"))
                             }
                             out.write(buf, 0, n)
                         }
@@ -805,7 +805,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 invoke.resolve(ret)
             } catch (t: Throwable) {
-                invoke.reject(t.message ?: AccountSessionLanguage.text("网络请求失败", "Network request failed"))
+                invoke.reject(t.message ?: AccountSessionLanguage.text("网络请求失败", "Permintaan jaringan gagal"))
             } finally {
                 conn?.disconnect()
             }
@@ -820,13 +820,13 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
             try {
                 val method = args.method.uppercase()
                 if (method !in setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")) {
-                    throw IllegalArgumentException(AccountSessionLanguage.text("不支持的 HTTP 方法", "Unsupported HTTP method"))
+                    throw IllegalArgumentException(AccountSessionLanguage.text("不支持的 HTTP 方法", "Metode HTTP tidak didukung"))
                 }
                 val parsed = URL(args.url)
                 val allowLocalHttp =
                     parsed.protocol.equals("http", ignoreCase = true) && isPrivateOrLocalHost(parsed.host ?: "")
                 if (!parsed.protocol.equals("https", ignoreCase = true) && !allowLocalHttp) {
-                    throw IllegalArgumentException(AccountSessionLanguage.text("仅允许 HTTPS 或局域网内网 WebDAV 地址", "Only HTTPS or private LAN HTTP URLs are allowed"))
+                    throw IllegalArgumentException(AccountSessionLanguage.text("仅允许 HTTPS 或局域网内网 WebDAV 地址", "Hanya URL HTTPS atau HTTP LAN privat yang diizinkan"))
                 }
                 conn = (parsed.openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = false
@@ -856,7 +856,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                             if (n <= 0) break
                             totalRead += n
                             if (totalRead > 24 * 1024 * 1024) {
-                                throw IllegalStateException(AccountSessionLanguage.text("响应内容过大", "Response body too large"))
+                                throw IllegalStateException(AccountSessionLanguage.text("响应内容过大", "Isi respons terlalu besar"))
                             }
                             out.write(buf, 0, n)
                         }
@@ -871,7 +871,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 invoke.resolve(ret)
             } catch (t: Throwable) {
-                invoke.reject(t.message ?: AccountSessionLanguage.text("网络请求失败", "Network request failed"))
+                invoke.reject(t.message ?: AccountSessionLanguage.text("网络请求失败", "Permintaan jaringan gagal"))
             } finally {
                 conn?.disconnect()
             }
@@ -922,12 +922,12 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         downloaded = 0L,
                         total = null,
                         percent = 0,
-                        message = AccountSessionLanguage.text("正在连接下载服务器...", "Connecting to download server…"),
+                        message = AccountSessionLanguage.text("正在连接下载服务器...", "Menghubungkan ke server unduhan…"),
                     )
                     conn = openHttpConnection(args.url, args.userAgent, null, 60_000)
                     val status = conn.responseCode
                     if (status !in 200..299) {
-                        throw IllegalStateException(AccountSessionLanguage.text("下载更新包失败（HTTP $status）", "Failed to download update (HTTP $status)"))
+                        throw IllegalStateException(AccountSessionLanguage.text("下载更新包失败（HTTP $status）", "Gagal mengunduh pembaruan (HTTP $status)"))
                     }
                     val totalBytes = conn.contentLengthLong.takeIf { it > 0L }
                     val digest = MessageDigest.getInstance("SHA-256")
@@ -957,7 +957,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                                         downloaded = downloaded,
                                         total = totalBytes,
                                         percent = pct,
-                                        message = AccountSessionLanguage.text("正在下载安装包...", "Downloading installer…"),
+                                        message = AccountSessionLanguage.text("正在下载安装包...", "Mengunduh installer…"),
                                     )
                                 }
                             }
@@ -970,12 +970,12 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         downloaded = downloaded,
                         total = totalBytes,
                         percent = 100,
-                        message = AccountSessionLanguage.text("正在校验安装包完整性...", "Verifying installer integrity…"),
+                        message = AccountSessionLanguage.text("正在校验安装包完整性...", "Memverifikasi integritas installer…"),
                     )
                     val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
                     if (expectedSha != null && actualSha != expectedSha) {
                         partFile.delete()
-                        throw IllegalStateException(AccountSessionLanguage.text("安装包 SHA-256 校验失败，请重试", "Installer SHA-256 verification failed. Please retry."))
+                        throw IllegalStateException(AccountSessionLanguage.text("安装包 SHA-256 校验失败，请重试", "Verifikasi SHA-256 installer gagal. Silakan coba lagi."))
                     }
 
                     if (targetFile.exists()) {
@@ -1056,7 +1056,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         }
                         invoke.resolve(ret)
                     } catch (t: Throwable) {
-                        val err = t.message ?: AccountSessionLanguage.text("调起系统安装器失败", "Failed to open system installer")
+                        val err = t.message ?: AccountSessionLanguage.text("调起系统安装器失败", "Gagal membuka penginstal sistem")
                         AccountSessionCoordinator.emitUpdateProgress("error", 0L, null, null, err)
                         invoke.reject(err)
                     }
@@ -1065,7 +1065,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 if (partFile.exists()) {
                     partFile.delete()
                 }
-                val err = t.message ?: AccountSessionLanguage.text("下载更新包失败", "Failed to download update")
+                val err = t.message ?: AccountSessionLanguage.text("下载更新包失败", "Gagal mengunduh pembaruan")
                 AccountSessionCoordinator.emitUpdateProgress("error", 0L, null, null, err)
                 invoke.reject(err)
             } finally {
@@ -1082,7 +1082,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
     ): HttpURLConnection {
         var currentUrl = URL(rawUrl)
         if (!currentUrl.protocol.equals("https", ignoreCase = true)) {
-            throw IllegalArgumentException(AccountSessionLanguage.text("仅允许 HTTPS 更新地址", "Only HTTPS update URLs are allowed"))
+            throw IllegalArgumentException(AccountSessionLanguage.text("仅允许 HTTPS 更新地址", "Hanya URL pembaruan HTTPS yang diizinkan"))
         }
         for (hop in 0 until 10) {
             val conn = (currentUrl.openConnection() as HttpURLConnection).apply {
@@ -1106,18 +1106,18 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 val location = conn.getHeaderField("Location")
                 conn.disconnect()
                 if (location.isNullOrEmpty()) {
-                    throw IllegalStateException(AccountSessionLanguage.text("重定向缺少 Location 头", "Redirect missing Location header"))
+                    throw IllegalStateException(AccountSessionLanguage.text("重定向缺少 Location 头", "Pengalihan tidak memiliki header Location"))
                 }
                 val nextUrl = URL(currentUrl, location)
                 if (!nextUrl.protocol.equals("https", ignoreCase = true)) {
-                    throw IllegalStateException(AccountSessionLanguage.text("重定向到非 HTTPS 地址已被拒绝", "Redirect to non-HTTPS URL rejected"))
+                    throw IllegalStateException(AccountSessionLanguage.text("重定向到非 HTTPS 地址已被拒绝", "Pengalihan ke URL non-HTTPS ditolak"))
                 }
                 currentUrl = nextUrl
                 continue
             }
             return conn
         }
-        throw IllegalStateException(AccountSessionLanguage.text("网络重定向次数过多", "Too many network redirects"))
+        throw IllegalStateException(AccountSessionLanguage.text("网络重定向次数过多", "Terlalu banyak pengalihan jaringan"))
     }
 
     @Command
@@ -1135,7 +1135,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         source.parentFile == filesMediaCache ||
                         source.parentFile == staging) && source.isFile
                 ) {
-                    AccountSessionLanguage.text("缓存文件不存在", "Cached file not found")
+                    AccountSessionLanguage.text("缓存文件不存在", "File cache tidak ditemukan")
                 }
                 val saved = AndroidDownloads.save(context, args.filename, args.mimeType) { out ->
                     source.inputStream().use { input -> input.copyTo(out) }
@@ -1147,7 +1147,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 invoke.resolve(JSObject().apply { put("location", location) })
             } catch (error: Throwable) {
-                invoke.reject(error.message ?: AccountSessionLanguage.text("保存文件失败", "Could not save file"))
+                invoke.reject(error.message ?: AccountSessionLanguage.text("保存文件失败", "Tidak dapat menyimpan file"))
             }
         }
     }
@@ -1245,7 +1245,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 val intent = Intent(activity, QrScannerActivity::class.java)
                 activity.startActivity(intent)
             } catch (t: Throwable) {
-                invoke.reject(t.message ?: AccountSessionLanguage.text("无法打开扫码界面", "Could not open the QR scanner"))
+                invoke.reject(t.message ?: AccountSessionLanguage.text("无法打开扫码界面", "Tidak dapat membuka pemindai QR"))
             }
         }
     }
