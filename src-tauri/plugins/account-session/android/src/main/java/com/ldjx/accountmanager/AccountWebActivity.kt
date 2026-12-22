@@ -43,6 +43,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,6 +80,8 @@ class AccountWebActivity : AppCompatActivity() {
     private lateinit var headerTitleView: TextView
     private lateinit var backBtn: Button
     private lateinit var refreshBtn: Button
+    private lateinit var selectTextBtn: Button
+    private var textSelectMode: Boolean = false
     private lateinit var closePopupBtn: Button
     private lateinit var mainWebContainer: FrameLayout
     private lateinit var loadingView: ProgressBar
@@ -183,6 +186,45 @@ class AccountWebActivity : AppCompatActivity() {
 
     companion object {
         private var proxyOwner: java.lang.ref.WeakReference<AccountWebActivity>? = null
+
+        // Mode "Pilih teks": paksa seleksi teks hidup dan tekan menu tekan-lama
+        // situs supaya pegangan seleksi Android muncul untuk copas sebagian teks.
+        private const val TEXT_SELECT_ENABLE_SCRIPT = """
+            (() => {
+              try {
+                let style = document.getElementById('__kage_select_text');
+                if (!style) {
+                  style = document.createElement('style');
+                  style.id = '__kage_select_text';
+                  (document.head || document.documentElement).appendChild(style);
+                }
+                style.textContent =
+                  '*, *::before, *::after { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }';
+                if (!window.__kageSelectTextHandler) {
+                  window.__kageSelectTextHandler = (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                  };
+                }
+                document.removeEventListener('contextmenu', window.__kageSelectTextHandler, true);
+                document.addEventListener('contextmenu', window.__kageSelectTextHandler, true);
+              } catch (_) {}
+            })();
+        """
+
+        private const val TEXT_SELECT_DISABLE_SCRIPT = """
+            (() => {
+              try {
+                const style = document.getElementById('__kage_select_text');
+                if (style) style.remove();
+                if (window.__kageSelectTextHandler) {
+                  document.removeEventListener('contextmenu', window.__kageSelectTextHandler, true);
+                }
+                const sel = window.getSelection && window.getSelection();
+                if (sel) sel.removeAllRanges();
+              } catch (_) {}
+            })();
+        """
 
         private const val QUOTA_HOOK_INIT_SCRIPT = """
             (() => {
@@ -1305,6 +1347,44 @@ class AccountWebActivity : AppCompatActivity() {
         ).toInt()
     }
 
+    private fun updateSelectTextButton() {
+        if (!::selectTextBtn.isInitialized) return
+        val dark = isDarkUi()
+        selectTextBtn.text = if (textSelectMode) "Pilih teks \u2713" else "Pilih teks"
+        selectTextBtn.setTextColor(
+            Color.parseColor(if (textSelectMode) "#FFFFFF" else if (dark) "#E2E8F0" else "#191919")
+        )
+        selectTextBtn.background = GradientDrawable().apply {
+            setColor(
+                Color.parseColor(
+                    when {
+                        textSelectMode -> "#15803D"
+                        dark -> "#1E293B"
+                        else -> "#E2E8F0"
+                    }
+                )
+            )
+            cornerRadius = dp(8).toFloat()
+        }
+    }
+
+    private fun toggleTextSelectMode() {
+        textSelectMode = !textSelectMode
+        updateSelectTextButton()
+        val script = if (textSelectMode) TEXT_SELECT_ENABLE_SCRIPT else TEXT_SELECT_DISABLE_SCRIPT
+        mainWebView?.evaluateJavascript(script, null)
+        popupWebView?.evaluateJavascript(script, null)
+        Toast.makeText(
+            this,
+            if (textSelectMode) {
+                "Mode pilih teks aktif: tekan lama teks, geser pegangannya, lalu Salin"
+            } else {
+                "Mode pilih teks mati"
+            },
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
     private fun isDarkUi(): Boolean {
         val prefs = applicationContext.getSharedPreferences("maam_ui_prefs", Context.MODE_PRIVATE)
         return if (prefs.contains("effective_dark")) {
@@ -1408,8 +1488,19 @@ class AccountWebActivity : AppCompatActivity() {
             }
         }
 
+        selectTextBtn = Button(this).apply {
+            textSize = 13f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener { toggleTextSelectMode() }
+        }
+        updateSelectTextButton()
+
         topBar.addView(backBtn)
         topBar.addView(headerTitleView)
+        topBar.addView(selectTextBtn)
         topBar.addView(refreshBtn)
 
         val contentFrame = FrameLayout(this).apply {
@@ -1669,6 +1760,8 @@ class AccountWebActivity : AppCompatActivity() {
         mainInputEnabled = false
         backBtn.text = AccountSessionLanguage.text("← 账号", "← Kembali")
         refreshBtn.text = AccountSessionLanguage.text("刷新", "Muat ulang")
+        textSelectMode = false
+        updateSelectTextButton()
         closePopupBtn.text = AccountSessionLanguage.text("关闭认证", "Tutup")
         downloadOpenBtn.text = AccountSessionLanguage.text("打开", "Buka")
         downloadDirBtn.text = AccountSessionLanguage.text("下载目录", "Unduhan")
@@ -1785,6 +1878,7 @@ class AccountWebActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView, url: String?) {
                     if (!ownsMainView(view, spec)) return
+                    if (textSelectMode) view.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
                     view.evaluateJavascript(BLOB_DOWNLOAD_INIT_SCRIPT, null)
                     snapshotLegacyVaultIfNeeded(spec, url)
                     spec.desktopBridgeScript?.takeIf { it.isNotBlank() }?.let { bridgeJs ->
@@ -2107,6 +2201,12 @@ class AccountWebActivity : AppCompatActivity() {
                 view.isFocusable = true
                 view.isFocusableInTouchMode = true
                 popupInputEnabled = true
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (view === popupWebView && textSelectMode) {
+                    view.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
+                }
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
