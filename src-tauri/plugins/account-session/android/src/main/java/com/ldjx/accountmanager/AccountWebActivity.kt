@@ -2552,6 +2552,68 @@ class AccountWebActivity : AppCompatActivity() {
         }
     }
 
+    // Tombol maju redup/nonaktif bila tidak ada riwayat maju;
+    // tombol kembali selalu hidup (mundur riwayat atau keluar).
+    private fun updateNavButtons() {
+        if (!::forwardBtn.isInitialized) return
+        val target = popupWebView ?: mainWebView
+        val canForward = target?.canGoForward() == true
+        forwardBtn.isEnabled = canForward
+        forwardBtn.alpha = if (canForward) 1f else 0.35f
+    }
+
+    // Keadaan memuat: garis progres tampil dan tombol muat ulang
+    // berubah jadi tombol berhenti.
+    private fun setPageLoading(loading: Boolean) {
+        pageLoading = loading
+        if (::pageProgressBar.isInitialized) {
+            pageProgressBar.visibility = if (loading) View.VISIBLE else View.GONE
+            if (!loading) pageProgressBar.progress = 0
+        }
+        if (::refreshBtn.isInitialized) {
+            refreshBtn.text = if (loading) "\u2715" else "\u21bb"
+            refreshBtn.contentDescription =
+                if (loading) "Berhenti memuat" else "Muat ulang halaman"
+        }
+    }
+
+    private fun setPageProgress(view: WebView, newProgress: Int) {
+        val target = popupWebView ?: mainWebView
+        if (view !== target) return
+        if (newProgress in 1..99) {
+            setPageLoading(true)
+            if (::pageProgressBar.isInitialized) {
+                pageProgressBar.progress = newProgress
+            }
+        } else if (newProgress >= 100) {
+            setPageLoading(false)
+            updateNavButtons()
+        }
+    }
+
+    // Kembali: tutup fullscreen dulu, lalu mundur riwayat popup
+    // (atau tutup popup di halaman pertama), lalu mundur riwayat
+    // halaman utama, terakhir keluar ke daftar akun.
+    private fun handleBackNavigation() {
+        if (customView != null) {
+            hideFullscreenCustomView()
+            return
+        }
+        val popup = popupWebView
+        if (popup != null) {
+            if (popup.canGoBack()) popup.goBack() else destroyPopupWebView()
+            updateNavButtons()
+            return
+        }
+        val main = mainWebView
+        if (main != null && main.canGoBack()) {
+            main.goBack()
+            updateNavButtons()
+            return
+        }
+        returnToAccountList()
+    }
+
     private fun returnToAccountList() {
         val spec = currentSpec
         closingFromManager = true
