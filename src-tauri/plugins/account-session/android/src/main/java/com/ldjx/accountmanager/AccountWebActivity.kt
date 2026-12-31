@@ -99,6 +99,11 @@ class AccountWebActivity : AppCompatActivity() {
     private lateinit var downloadOpenBtn: Button
     private lateinit var downloadDirBtn: Button
     private lateinit var fullscreenContainer: FrameLayout
+    private lateinit var topBarView: LinearLayout
+    private lateinit var exitFullscreenBtn: Button
+    private var webFullscreen: Boolean = false
+    private var takeoverSeen: Boolean = false
+    private var takeoverFullscreenSuppressed: Boolean = false
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
@@ -230,14 +235,76 @@ class AccountWebActivity : AppCompatActivity() {
                     // Buka cubit zoom: banyak situs mengunci
                     // user-scalable=no sehingga browser tidak bisa
                     // digeser/diperbesar di HP.
-                    let meta = document.querySelector('meta[name="viewport"]');
-                    if (!meta) {
-                      meta = document.createElement('meta');
-                      meta.name = 'viewport';
-                      (document.head || document.documentElement).appendChild(meta);
-                    }
                     const want = 'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes';
-                    if (meta.getAttribute('content') !== want) meta.setAttribute('content', want);
+                    const metas = document.querySelectorAll('meta[name="viewport"]');
+                    if (!metas.length) {
+                      const meta = document.createElement('meta');
+                      meta.name = 'viewport';
+                      meta.setAttribute('content', want);
+                      (document.head || document.documentElement).appendChild(meta);
+                    } else {
+                      metas.forEach((m, i) => {
+                        if (i === 0) {
+                          if (m.getAttribute('content') !== want) m.setAttribute('content', want);
+                        } else m.remove();
+                      });
+                    }
+                    // Layar penuh halaman kendali: sembunyikan kepala
+                    // "Anda memegang kendali" dan navigasi bawah situs
+                    // supaya gambar browser memenuhi layar.
+                    if (!window.__kageFullscreen) {
+                      window.__kageFullscreen = (on) => {
+                        try {
+                          if (!on) {
+                            (window.__kageHiddenEls || []).forEach((el) => {
+                              el.style.display = el.dataset.kageOrigDisplay || '';
+                              delete el.dataset.kageOrigDisplay;
+                            });
+                            window.__kageHiddenEls = [];
+                            if (window.__kageFitStream) window.__kageFitStream(false);
+                            return;
+                          }
+                          const hidden = [];
+                          const hide = (el) => {
+                            if (!el || hidden.includes(el)) return;
+                            el.dataset.kageOrigDisplay = el.style.display || '';
+                            el.style.display = 'none';
+                            hidden.push(el);
+                          };
+                          // Kepala kendali: naik dari teksnya sampai
+                          // wadah terbesar yang tidak memuat canvas.
+                          const walker = document.createTreeWalker(
+                            document.body, NodeFilter.SHOW_TEXT);
+                          let node;
+                          while ((node = walker.nextNode())) {
+                            if (node.textContent.includes('memegang kendali')) {
+                              let el = node.parentElement;
+                              let best = el;
+                              while (el && el !== document.body) {
+                                const r = el.getBoundingClientRect();
+                                if (r.height > window.innerHeight * 0.45) break;
+                                if (el.querySelector('canvas,video')) break;
+                                best = el;
+                                el = el.parentElement;
+                              }
+                              hide(best);
+                              break;
+                            }
+                          }
+                          // Navigasi bawah tetap situs.
+                          document.querySelectorAll('nav,footer,div').forEach((el) => {
+                            const cs = getComputedStyle(el);
+                            if (cs.position !== 'fixed') return;
+                            const r = el.getBoundingClientRect();
+                            if (r.height >= 36 && r.height <= 110 &&
+                                r.width > window.innerWidth * 0.8 &&
+                                r.bottom >= window.innerHeight - 4) hide(el);
+                          });
+                          window.__kageHiddenEls = hidden;
+                          if (window.__kageFitStream) window.__kageFitStream(true);
+                        } catch (_) {}
+                      };
+                    }
                     // Pas-kan gambar browser kendali ke ruang di atas
                     // keyboard supaya kolom di dalamnya (mis. sandi)
                     // kelihatan saat mengetik, lalu kembalikan.
@@ -1492,6 +1559,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         val topBar = LinearLayout(this).apply {
+            topBarView = this
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(topBarBg)
@@ -1596,8 +1664,16 @@ class AccountWebActivity : AppCompatActivity() {
         topBar.addView(backBtn)
         topBar.addView(forwardBtn)
         topBar.addView(headerTitleView)
+        val fullscreenBtn = Button(this).apply {
+            text = "\u26f6"
+            contentDescription = "Layar penuh"
+            setOnClickListener { setWebFullscreen(true) }
+        }
+        styleTopButton(fullscreenBtn, symbol = true)
+
         topBar.addView(selectTextBtn)
         topBar.addView(refreshBtn)
+        topBar.addView(fullscreenBtn)
 
         pageProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -1782,7 +1858,24 @@ class AccountWebActivity : AppCompatActivity() {
             )
         }
 
+        exitFullscreenBtn = Button(this).apply {
+            text = "Keluar layar penuh"
+            textSize = 12f
+            alpha = 0.85f
+            visibility = View.GONE
+            setOnClickListener {
+                takeoverFullscreenSuppressed = true
+                setWebFullscreen(false)
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(44),
+                Gravity.BOTTOM or Gravity.END,
+            ).apply { setMargins(0, 0, dp(10), dp(10)) }
+        }
+
         root.addView(column)
+        root.addView(exitFullscreenBtn)
         root.addView(popupOverlayRoot)
         root.addView(downloadBannerRoot)
         root.addView(fullscreenContainer)
@@ -2523,6 +2616,7 @@ class AccountWebActivity : AppCompatActivity() {
                     stopIdentityProbeLoop()
                     return
                 }
+                checkTakeoverFullscreen()
                 val popup = popupWebView
                 popup?.evaluateJavascript(probeScript) { raw ->
                     if (identityProbeRunnable !== this || popup !== popupWebView ||
@@ -2649,10 +2743,62 @@ class AccountWebActivity : AppCompatActivity() {
         }
     }
 
+    // Layar penuh web: bar atas APK hilang, kepala kendali dan
+    // navigasi bawah situs disembunyikan, gambar browser memenuhi
+    // layar. Keluar lewat tombol melayang atau tombol Kembali.
+    private fun setWebFullscreen(on: Boolean) {
+        webFullscreen = on
+        if (::topBarView.isInitialized) {
+            topBarView.visibility = if (on) View.GONE else View.VISIBLE
+        }
+        if (::pageProgressBar.isInitialized && on) {
+            pageProgressBar.visibility = View.GONE
+        }
+        if (::exitFullscreenBtn.isInitialized) {
+            exitFullscreenBtn.visibility = if (on) View.VISIBLE else View.GONE
+        }
+        val target = popupWebView ?: mainWebView
+        target?.postDelayed({
+            target.evaluateJavascript(
+                "window.__kageFullscreen && window.__kageFullscreen(" +
+                    (if (on) "true" else "false") + ")",
+                null,
+            )
+        }, 60)
+    }
+
+    // Halaman kendali browser terdeteksi: masuk layar penuh sendiri,
+    // kecuali user baru saja keluar manual untuk sesi kendali ini.
+    private fun checkTakeoverFullscreen() {
+        val target = mainWebView ?: return
+        target.evaluateJavascript(
+            "(function(){try{return !!document.querySelector('canvas,video') && " +
+                "(document.body.innerText||'').includes('memegang kendali');}" +
+                "catch(e){return false;}})()",
+        ) { raw ->
+            val isTakeover = raw?.trim() == "true"
+            if (isTakeover && !takeoverSeen) {
+                takeoverSeen = true
+                if (!webFullscreen && !takeoverFullscreenSuppressed) {
+                    setWebFullscreen(true)
+                }
+            } else if (!isTakeover && takeoverSeen) {
+                takeoverSeen = false
+                takeoverFullscreenSuppressed = false
+                if (webFullscreen) setWebFullscreen(false)
+            }
+        }
+    }
+
     // Kembali: tutup fullscreen dulu, lalu mundur riwayat popup
     // (atau tutup popup di halaman pertama), lalu mundur riwayat
     // halaman utama, terakhir keluar ke daftar akun.
     private fun handleBackNavigation() {
+        if (webFullscreen) {
+            takeoverFullscreenSuppressed = true
+            setWebFullscreen(false)
+            return
+        }
         if (customView != null) {
             hideFullscreenCustomView()
             return
