@@ -17245,3 +17245,67 @@ body.wx-split-dragging {
 .wx-mobile .broadcast-send-actions #modal-broadcast-send-btn {
   width: 100%;
 }
+
+/* v1.0.9 sentuh: tombol HP minimal 44px, tanpa kaca backdrop-filter
+   di layar kecil (54 lapis kaca bikin scroll/klik patah-patah),
+   umpan balik tekan langsung. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+.btn,
+a,
+[role="button"],
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+@media (max-width: 820px) {
+  *,
+  *::before,
+  *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .btn,
+  .mobile-shell .group-header-actions .btn,
+  .mobile-shell .cue-direct-actions .btn {
+    height: auto;
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 13px;
+  }
+
+  .mobile-shell .action-icon-btn,
+  .mobile-group-back-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .btn:active,
+  .action-icon-btn:active,
+  button:active {
+    transform: scale(0.97);
+    opacity: 0.85;
+  }
+}
+
+/* Copas selalu hidup (perintah user 2026-12-31): semua teks di APK
+   bisa diseleksi dan disalin apa pun kondisinya, menimpa semua
+   user-select: none warisan. */
+html,
+body,
+body *,
+body *::before,
+body *::after {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+}

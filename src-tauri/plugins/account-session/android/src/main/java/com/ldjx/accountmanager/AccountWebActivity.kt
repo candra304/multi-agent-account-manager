@@ -4,13 +4,17 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.MutableContextWrapper
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -54,6 +58,7 @@ import org.json.JSONTokener
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.webkit.ProxyConfig
@@ -78,9 +83,11 @@ class AccountWebActivity : AppCompatActivity() {
 
     private lateinit var headerTitleView: TextView
     private lateinit var backBtn: Button
+    private lateinit var forwardBtn: Button
     private lateinit var refreshBtn: Button
+    private lateinit var pageProgressBar: ProgressBar
+    private var pageLoading: Boolean = false
     private lateinit var selectTextBtn: Button
-    private var textSelectMode: Boolean = false
     private lateinit var closePopupBtn: Button
     private lateinit var mainWebContainer: FrameLayout
     private lateinit var loadingView: ProgressBar
@@ -98,6 +105,7 @@ class AccountWebActivity : AppCompatActivity() {
     private var currentSpec: AndroidAccountSessionSpec? = null
     private var mainWebView: WebView? = null
     private var lastImeBottom: Int = 0
+    private var lastSysBottom: Int = 0
     private var committedAuthority: String? = null
     private var popupWebView: WebView? = null
     private var mainInputEnabled: Boolean = false
@@ -186,8 +194,10 @@ class AccountWebActivity : AppCompatActivity() {
     companion object {
         private var proxyOwner: java.lang.ref.WeakReference<AccountWebActivity>? = null
 
-        // Mode "Pilih teks": paksa seleksi teks hidup dan tekan menu tekan-lama
-        // situs supaya pegangan seleksi Android muncul untuk copas sebagian teks.
+        // Copas SELALU hidup (perintah user 2026-12-31): seleksi teks
+        // dipaksa aktif di semua halaman clone dan popup, apa pun
+        // kondisinya, tanpa mode yang harus dinyalakan. Menu tekan-lama
+        // situs ditekan supaya pegangan seleksi Android yang muncul.
         private const val TEXT_SELECT_ENABLE_SCRIPT = """
             (() => {
               try {
@@ -229,32 +239,6 @@ class AccountWebActivity : AppCompatActivity() {
                     childList: true, subtree: true,
                   });
                 }
-                if (!window.__kageSelectTextTimer) {
-                  window.__kageSelectTextTimer = setInterval(apply, 1500);
-                }
-              } catch (_) {}
-            })();
-        """
-
-        private const val TEXT_SELECT_DISABLE_SCRIPT = """
-            (() => {
-              try {
-                window.__kageSelectTextOn = false;
-                if (window.__kageSelectTextObserver) {
-                  window.__kageSelectTextObserver.disconnect();
-                  window.__kageSelectTextObserver = null;
-                }
-                if (window.__kageSelectTextTimer) {
-                  clearInterval(window.__kageSelectTextTimer);
-                  window.__kageSelectTextTimer = null;
-                }
-                const style = document.getElementById('__kage_select_text');
-                if (style) style.remove();
-                if (window.__kageSelectTextHandler) {
-                  document.removeEventListener('contextmenu', window.__kageSelectTextHandler, true);
-                }
-                const sel = window.getSelection && window.getSelection();
-                if (sel) sel.removeAllRanges();
               } catch (_) {}
             })();
         """
@@ -855,7 +839,7 @@ class AccountWebActivity : AppCompatActivity() {
             return false
         }
 
-        private const val IDENTITY_PROBE_SCRIPT = QUOTA_HOOK_INIT_SCRIPT + BLOB_DOWNLOAD_INIT_SCRIPT + """
+        private const val IDENTITY_PROBE_SCRIPT = """
             (() => {
               try {
                 if (!window.__maamHooked) {
@@ -956,7 +940,7 @@ class AccountWebActivity : AppCompatActivity() {
                 if (/^\/(login|signin|signup|auth|sso|verify-phone)(?:\/|$)/.test(path)) {
                   return makeLoggedOut();
                 }
-                const bodyText = (document.body && document.body.innerText) || '';
+                const bodyText = ((document.body && document.body.textContent) || '').slice(0, 60000);
                 const isDomLoginSuspected =
                   (!hasChatComposer && !/^\/(settings|profile|account)\b/.test(path) && hasVisibleLoginInput()) ||
                   (!hasChatComposer && /登录或创建账户|Log in or sign up|Sign in to|登录以继续|通过 Google 继续|Continue with Google|通过 Apple 继续|Continue with Apple/i.test(bodyText));
@@ -1288,14 +1272,14 @@ class AccountWebActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         AccountSessionLanguage.init(this)
         super.onCreate(savedInstanceState)
-        // Kage Bunshin v1.0.7: edge-to-edge DIMATIKAN untuk activity clone.
-        // Fix v1.0.5 (insets IME manual jadi margin bawah) belum menyelesaikan
-        // di MIUI: WebView tidak menyusut, keyboard menutupi kolom chat dan
-        // halaman tidak bisa di-scroll. Dengan decorFitsSystemWindows=true
-        // + adjustResize, sistem Android sendiri yang menyusutkan window
-        // saat keyboard muncul, WebView ikut menyusut, kolom input naik di
-        // atas keyboard dan halaman bisa di-scroll.
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        // KEYBOARD-NUTUP-LAYOUT (v1.0.9): target SDK 36 memaksa
+        // edge-to-edge, decorFitsSystemWindows=true diabaikan sistem dan
+        // adjustResize TIDAK lagi menyusutkan window. Itu sebabnya
+        // browser tidak naik dan keyboard menutupi kolom chat.
+        // Obatnya manual: edge-to-edge eksplisit, tinggi keyboard (IME
+        // insets) jadi margin bawah layout, WebView menyusut di atas
+        // keyboard, kolom aktif digeser sampai terlihat.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         AccountSessionCoordinator.attachActivity(this)
         buildNativeHierarchy()
@@ -1309,15 +1293,7 @@ class AccountWebActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (customView != null) {
-                        hideFullscreenCustomView()
-                        return
-                    }
-                    if (popupWebView != null) {
-                        destroyPopupWebView()
-                        return
-                    }
-                    returnToAccountList()
+                    handleBackNavigation()
                 }
             },
         )
@@ -1361,7 +1337,6 @@ class AccountWebActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        uiHandler.removeCallbacks(textSelectReinforceRunnable)
         val spec = currentSpec
         cancelDownloadBannerTimer()
         cancelPendingWebPermissionRequest()
@@ -1387,52 +1362,49 @@ class AccountWebActivity : AppCompatActivity() {
     private fun updateSelectTextButton() {
         if (!::selectTextBtn.isInitialized) return
         val dark = isDarkUi()
-        selectTextBtn.text = if (textSelectMode) "Pilih teks \u2713" else "Pilih teks"
+        selectTextBtn.text = "Salin"
         selectTextBtn.setTextColor(
-            Color.parseColor(if (textSelectMode) "#FFFFFF" else if (dark) "#E2E8F0" else "#191919")
+            Color.parseColor(if (dark) "#E2E8F0" else "#191919")
         )
-        selectTextBtn.background = GradientDrawable().apply {
-            setColor(
-                Color.parseColor(
-                    when {
-                        textSelectMode -> "#15803D"
-                        dark -> "#1E293B"
-                        else -> "#E2E8F0"
-                    }
-                )
-            )
-            cornerRadius = dp(8).toFloat()
-        }
-    }
-
-    private val textSelectReinforceRunnable = object : Runnable {
-        override fun run() {
-            if (!textSelectMode) return
-            // Jaga-jaga bila halaman SPA mengganti dokumen tanpa onPageFinished:
-            // injeksi ulang ringan selama mode aktif.
-            mainWebView?.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
-            popupWebView?.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
-            uiHandler.postDelayed(this, 2500)
-        }
-    }
-
-    private fun toggleTextSelectMode() {
-        textSelectMode = !textSelectMode
-        updateSelectTextButton()
-        uiHandler.removeCallbacks(textSelectReinforceRunnable)
-        if (textSelectMode) uiHandler.postDelayed(textSelectReinforceRunnable, 2500)
-        val script = if (textSelectMode) TEXT_SELECT_ENABLE_SCRIPT else TEXT_SELECT_DISABLE_SCRIPT
-        mainWebView?.evaluateJavascript(script, null)
-        popupWebView?.evaluateJavascript(script, null)
-        Toast.makeText(
-            this,
-            if (textSelectMode) {
-                "Mode pilih teks aktif: tekan lama teks, geser pegangannya, lalu Salin"
-            } else {
-                "Mode pilih teks mati"
+        selectTextBtn.background = RippleDrawable(
+            ColorStateList.valueOf(Color.parseColor(if (dark) "#475569" else "#CBD5E1")),
+            GradientDrawable().apply {
+                setColor(Color.parseColor(if (dark) "#1E293B" else "#E2E8F0"))
+                cornerRadius = dp(10).toFloat()
             },
-            Toast.LENGTH_SHORT,
-        ).show()
+            null,
+        )
+    }
+
+    // Tombol Salin: menyalin teks yang sedang terseleksi di halaman
+    // clone/popup ke clipboard Android. Seleksi sendiri selalu hidup:
+    // tekan lama teks, geser pegangannya, lalu Salin (atau menu Salin
+    // bawaan Android yang muncul di atas seleksi).
+    private fun copyCurrentSelection() {
+        val target = popupWebView ?: mainWebView
+        if (target == null) return
+        target.evaluateJavascript(
+            "(function(){var el=document.activeElement;" +
+                "if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA')&&" +
+                "typeof el.selectionStart==='number'&&el.selectionEnd>el.selectionStart){" +
+                "return el.value.substring(el.selectionStart,el.selectionEnd);}" +
+                "return window.getSelection?String(window.getSelection()):'';})()",
+        ) { raw ->
+            val text = runCatching {
+                org.json.JSONTokener(raw ?: "null").nextValue() as? String
+            }.getOrNull().orEmpty()
+            if (text.isBlank()) {
+                Toast.makeText(
+                    this,
+                    "Tekan lama teksnya dulu, geser pegangannya, lalu ketuk Salin",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return@evaluateJavascript
+            }
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("Kage Bunshin", text))
+            Toast.makeText(this, "Tersalin", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun isDarkUi(): Boolean {
@@ -1476,7 +1448,7 @@ class AccountWebActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(topBarBg)
-            setPadding(dp(10), dp(6), dp(12), dp(6))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
             minimumHeight = dp(52)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1484,31 +1456,63 @@ class AccountWebActivity : AppCompatActivity() {
             )
         }
 
-        backBtn = Button(this).apply {
-            textSize = 13f
-            isAllCaps = false
-            setTextColor(btnTextColor)
-            if (dark) {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
-                    cornerRadius = dp(8).toFloat()
-                }
-            }
-            setOnClickListener {
-                if (popupWebView != null) {
-                    destroyPopupWebView()
-                } else {
-                    returnToAccountList()
-                }
+        // Tombol bar atas: target sentuh 48dp + ripple supaya ketukan
+        // terasa terdaftar. Latar polos tanpa ripple = klik terasa mati.
+        fun styleTopButton(btn: Button, symbol: Boolean) {
+            btn.apply {
+                textSize = if (symbol) 18f else 13f
+                isAllCaps = false
+                minWidth = dp(48)
+                minimumWidth = dp(48)
+                minHeight = dp(48)
+                minimumHeight = dp(48)
+                setPadding(dp(8), 0, dp(8), 0)
+                setTextColor(btnTextColor)
+                stateListAnimator = null
+                background = RippleDrawable(
+                    ColorStateList.valueOf(Color.parseColor(if (dark) "#475569" else "#CBD5E1")),
+                    GradientDrawable().apply {
+                        setColor(Color.parseColor(if (dark) "#1E293B" else "#E2E8F0"))
+                        cornerRadius = dp(10).toFloat()
+                    },
+                    null,
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    dp(48),
+                ).apply { setMargins(dp(2), 0, dp(2), 0) }
             }
         }
 
+        backBtn = Button(this).apply {
+            text = "\u2190"
+            contentDescription = "Kembali ke halaman sebelumnya. Tekan lama untuk keluar clone"
+            setOnClickListener { handleBackNavigation() }
+            setOnLongClickListener {
+                if (popupWebView != null) destroyPopupWebView() else returnToAccountList()
+                true
+            }
+        }
+        styleTopButton(backBtn, symbol = true)
+
+        forwardBtn = Button(this).apply {
+            text = "\u2192"
+            contentDescription = "Maju ke halaman berikutnya"
+            setOnClickListener {
+                val target = popupWebView ?: mainWebView
+                if (target?.canGoForward() == true) target.goForward()
+                updateNavButtons()
+            }
+        }
+        styleTopButton(forwardBtn, symbol = true)
+
         headerTitleView = TextView(this).apply {
+            setTextIsSelectable(true)
             setTextColor(titleColor)
-            textSize = 15f
+            textSize = 14f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(10), 0, dp(10), 0)
+            setPadding(dp(8), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1517,19 +1521,15 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         refreshBtn = Button(this).apply {
-            textSize = 13f
-            isAllCaps = false
-            setTextColor(btnTextColor)
-            if (dark) {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
-                    cornerRadius = dp(8).toFloat()
-                }
-            }
+            text = "\u21bb"
+            contentDescription = "Muat ulang halaman"
             setOnClickListener {
                 val target = popupWebView ?: mainWebView
                 if (target != null) {
-                    if (target.url.isNullOrBlank()) {
+                    if (pageLoading) {
+                        target.stopLoading()
+                        setPageLoading(false)
+                    } else if (target.url.isNullOrBlank()) {
                         currentSpec?.let { target.loadUrl(it.entryUrl) }
                     } else {
                         target.reload()
@@ -1537,21 +1537,31 @@ class AccountWebActivity : AppCompatActivity() {
                 }
             }
         }
+        styleTopButton(refreshBtn, symbol = true)
 
         selectTextBtn = Button(this).apply {
-            textSize = 13f
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(dp(10), 0, dp(10), 0)
-            setOnClickListener { toggleTextSelectMode() }
+            contentDescription = "Salin teks yang terseleksi"
+            setOnClickListener { copyCurrentSelection() }
         }
+        styleTopButton(selectTextBtn, symbol = false)
         updateSelectTextButton()
 
         topBar.addView(backBtn)
+        topBar.addView(forwardBtn)
         topBar.addView(headerTitleView)
         topBar.addView(selectTextBtn)
         topBar.addView(refreshBtn)
+
+        pageProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            isIndeterminate = false
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(3),
+            )
+        }
 
         val contentFrame = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -1576,9 +1586,10 @@ class AccountWebActivity : AppCompatActivity() {
             )
         }
 
-        contentFrame.addView(loadingView)
         contentFrame.addView(mainWebContainer)
+        contentFrame.addView(loadingView)
         column.addView(topBar)
+        column.addView(pageProgressBar)
         column.addView(contentFrame)
 
         popupOverlayRoot = LinearLayout(this).apply {
@@ -1605,6 +1616,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         popupDomainLabel = TextView(this).apply {
             text = ""
+            setTextIsSelectable(true)
             setTextColor(primaryTextColor)
             textSize = 13f
             maxLines = 1
@@ -1617,7 +1629,9 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         closePopupBtn = Button(this).apply {
-            textSize = 12f
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            textSize = 13f
             isAllCaps = false
             setTextColor(btnTextColor)
             setOnClickListener {
@@ -1661,6 +1675,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         downloadBannerText = TextView(this).apply {
             text = ""
+            setTextIsSelectable(true)
             setTextColor(primaryTextColor)
             textSize = 12.5f
             maxLines = 2
@@ -1673,7 +1688,9 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         downloadOpenBtn = Button(this).apply {
-            textSize = 12f
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            textSize = 13f
             isAllCaps = false
             visibility = View.GONE
             minWidth = 0
@@ -1683,7 +1700,9 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         downloadDirBtn = Button(this).apply {
-            textSize = 12f
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            textSize = 13f
             isAllCaps = false
             visibility = View.GONE
             minWidth = 0
@@ -1720,21 +1739,39 @@ class AccountWebActivity : AppCompatActivity() {
         root.addView(popupOverlayRoot)
         root.addView(downloadBannerRoot)
         root.addView(fullscreenContainer)
+        // Margin bawah = tinggi keyboard, atau bilah navigasi bila
+        // keyboard tertutup. Dipakai kolom utama, popup, dan banner.
+        fun applyBottomInset(imeBottom: Int) {
+            val bottomInset = maxOf(imeBottom, lastSysBottom)
+            val columnLp = column.layoutParams as FrameLayout.LayoutParams
+            if (columnLp.bottomMargin != bottomInset) {
+                columnLp.bottomMargin = bottomInset
+                column.layoutParams = columnLp
+            }
+            val popupLp = popupOverlayRoot.layoutParams as FrameLayout.LayoutParams
+            if (popupLp.bottomMargin != bottomInset) {
+                popupLp.bottomMargin = bottomInset
+                popupOverlayRoot.layoutParams = popupLp
+            }
+            val bannerLp = downloadBannerRoot.layoutParams as FrameLayout.LayoutParams
+            bannerLp.setMargins(
+                bannerLp.leftMargin, 0, bannerLp.rightMargin, bottomInset + dp(10),
+            )
+            downloadBannerRoot.layoutParams = bannerLp
+        }
+
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val sysBars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            // Decor fits: sistem sudah menyusutkan window untuk keyboard dan
-            // system bars, jadi margin bawah manual TIDAK dipakai lagi
-            // (dobel). bottomInset hanya untuk posisi banner unduhan.
-            val bottomInset = 0
+            lastSysBottom = sysBars.bottom
             topBar.minimumHeight = dp(52) + sysBars.top
             topBar.setPadding(
-                dp(10) + sysBars.left,
-                dp(6) + sysBars.top,
-                dp(12) + sysBars.right,
-                dp(6),
+                dp(8) + sysBars.left,
+                dp(4) + sysBars.top,
+                dp(8) + sysBars.right,
+                dp(4),
             )
             popupHeader.minimumHeight = dp(48) + sysBars.top
             popupHeader.setPadding(
@@ -1745,31 +1782,52 @@ class AccountWebActivity : AppCompatActivity() {
             )
             contentFrame.setPadding(sysBars.left, 0, sysBars.right, 0)
             popupWebContainer.setPadding(sysBars.left, 0, sysBars.right, 0)
-            val columnLp = column.layoutParams as FrameLayout.LayoutParams
-            columnLp.bottomMargin = 0
-            column.layoutParams = columnLp
-            val popupLp = popupOverlayRoot.layoutParams as FrameLayout.LayoutParams
-            popupLp.bottomMargin = 0
-            popupOverlayRoot.layoutParams = popupLp
+            val bannerLp = downloadBannerRoot.layoutParams as FrameLayout.LayoutParams
+            bannerLp.leftMargin = sysBars.left + dp(10)
+            bannerLp.rightMargin = sysBars.right + dp(10)
+            downloadBannerRoot.layoutParams = bannerLp
+            applyBottomInset(ime.bottom)
             if (ime.bottom > 0 && ime.bottom != lastImeBottom) {
-                // Keyboard baru terbuka/berubah tinggi: geser kolom input
-                // aktif ke tengah area terlihat sesudah layout menyusut.
+                // Keyboard terbuka/berubah tinggi: sesudah WebView
+                // menyusut, geser kolom aktif hanya bila masih tertutup.
                 val target = popupWebView ?: mainWebView
                 target?.postDelayed({
                     target.evaluateJavascript(
                         "(function(){var el=document.activeElement;" +
                             "if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||el.isContentEditable)){" +
-                            "el.scrollIntoView({block:'center',behavior:'smooth'});}})()",
+                            "var r=el.getBoundingClientRect();" +
+                            "if(r.bottom>window.innerHeight||r.top<0){" +
+                            "el.scrollIntoView({block:'nearest',behavior:'auto'});}}})()",
                         null,
                     )
-                }, 120)
+                }, 80)
             }
             lastImeBottom = ime.bottom
-            val lp = downloadBannerRoot.layoutParams as FrameLayout.LayoutParams
-            lp.setMargins(sysBars.left + dp(10), 0, sysBars.right + dp(10), bottomInset + dp(10))
-            downloadBannerRoot.layoutParams = lp
             WindowInsetsCompat.CONSUMED
         }
+        // Ikuti animasi keyboard bingkai demi bingkai supaya browser
+        // naik bersama keyboard, bukan melompat sesudahnya.
+        ViewCompat.setWindowInsetsAnimationCallback(
+            root,
+            object : WindowInsetsAnimationCompat.Callback(
+                WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE,
+            ) {
+                override fun onProgress(
+                    insets: WindowInsetsCompat,
+                    runningAnimations: MutableList<WindowInsetsAnimationCompat>,
+                ): WindowInsetsCompat {
+                    applyBottomInset(insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+                    return insets
+                }
+
+                override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                    val imeBottom = ViewCompat.getRootWindowInsets(root)
+                        ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                    applyBottomInset(imeBottom)
+                    lastImeBottom = imeBottom
+                }
+            },
+        )
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
     }
@@ -1805,10 +1863,7 @@ class AccountWebActivity : AppCompatActivity() {
         currentSpec = spec
         activeSessionGeneration.incrementAndGet()
         mainInputEnabled = false
-        backBtn.text = AccountSessionLanguage.text("← 账号", "← Kembali")
-        refreshBtn.text = AccountSessionLanguage.text("刷新", "Muat ulang")
-        textSelectMode = false
-        uiHandler.removeCallbacks(textSelectReinforceRunnable)
+        updateNavButtons()
         updateSelectTextButton()
         closePopupBtn.text = AccountSessionLanguage.text("关闭认证", "Tutup")
         downloadOpenBtn.text = AccountSessionLanguage.text("打开", "Buka")
@@ -1858,6 +1913,7 @@ class AccountWebActivity : AppCompatActivity() {
             created.webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                     if (view !== mainWebView || currentSpec !== spec) return
+                    if (popupWebView == null) setPageLoading(true)
                     mainLoadFailed = false
                     committedAuthority = null
                     spec.timezoneInitScript?.takeIf { it.isNotBlank() }?.let { tzScript ->
@@ -1888,6 +1944,7 @@ class AccountWebActivity : AppCompatActivity() {
                     }
                     val scheme = request.url?.scheme?.lowercase() ?: ""
                     if (scheme !in setOf("http", "https", "about", "blob", "data")) {
+                        request.url?.let { openExternalScheme(it) }
                         return true
                     }
                     if (!request.isForMainFrame) {
@@ -1926,8 +1983,11 @@ class AccountWebActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView, url: String?) {
                     if (!ownsMainView(view, spec)) return
+                    if (popupWebView == null) setPageLoading(false)
+                    updateNavButtons()
                     updateSelectTextButton()
-                    if (textSelectMode) view.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
+                    view.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
+                    view.evaluateJavascript(QUOTA_HOOK_INIT_SCRIPT, null)
                     view.evaluateJavascript(BLOB_DOWNLOAD_INIT_SCRIPT, null)
                     snapshotLegacyVaultIfNeeded(spec, url)
                     spec.desktopBridgeScript?.takeIf { it.isNotBlank() }?.let { bridgeJs ->
@@ -1960,13 +2020,17 @@ class AccountWebActivity : AppCompatActivity() {
             }
 
             created.webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView, newProgress: Int) {
+                    setPageProgress(view, newProgress)
+                }
+
                 override fun onCreateWindow(
                     view: WebView,
                     isDialog: Boolean,
                     isUserGesture: Boolean,
                     resultMsg: Message?,
                 ): Boolean {
-                    if (!isUserGesture || resultMsg == null || popupWebView != null) {
+                    if (resultMsg == null) {
                         return false
                     }
                     if (!ownsMainView(view, spec)) return false
@@ -2016,27 +2080,7 @@ class AccountWebActivity : AppCompatActivity() {
                         filePathCallback.onReceiveValue(null)
                         return true
                     }
-                    cancelPendingFileChooser()
-                    pendingFilePathCallback = filePathCallback
-                    val allowMultiple = fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE
-                    val primaryIntent = runCatching {
-                        fileChooserParams?.createIntent()?.apply {
-                            if (allowMultiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                        }
-                    }.getOrNull()
-                    if (primaryIntent != null && runCatching { fileChooserLauncher.launch(primaryIntent) }.isSuccess) {
-                        return true
-                    }
-                    val fallbackIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "*/*"
-                        if (allowMultiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                    }
-                    if (runCatching { fileChooserLauncher.launch(fallbackIntent) }.isSuccess) {
-                        return true
-                    }
-                    cancelPendingFileChooser()
-                    return false
+                    return showFileChooser(filePathCallback, fileChooserParams)
                 }
             }
 
@@ -2164,8 +2208,11 @@ class AccountWebActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun createBoundAuthPopup(
         spec: AndroidAccountSessionSpec,
-        resultMsg: Message,
+        resultMsg: Message?,
+        initialUrl: String? = null,
     ): Boolean {
+        // Popup lama diganti, bukan membuat klik berikutnya mati.
+        if (popupWebView != null) destroyPopupWebView()
         val popup = WebView(this)
         if (supportsMultiProfile()) {
             try {
@@ -2189,7 +2236,7 @@ class AccountWebActivity : AppCompatActivity() {
         configureAccountWebView(
             wv = popup,
             spec = spec,
-            supportMultipleWindows = false,
+            supportMultipleWindows = true,
             applyInitialSettings = true,
             isPopup = true,
         )
@@ -2204,6 +2251,7 @@ class AccountWebActivity : AppCompatActivity() {
                 }
                 val scheme = request.url?.scheme?.lowercase() ?: ""
                 if (scheme !in setOf("http", "https", "about", "blob", "data")) {
+                    request.url?.let { openExternalScheme(it) }
                     return true
                 }
                 if (!request.isForMainFrame) {
@@ -2219,6 +2267,7 @@ class AccountWebActivity : AppCompatActivity() {
                 if (view !== popupWebView || !AccountSessionCoordinator.isCurrent(spec.switchSeq, spec.viewInstanceId)) {
                     return
                 }
+                setPageLoading(true)
                 spec.timezoneInitScript?.takeIf { it.isNotBlank() }?.let { tzScript ->
                     view.evaluateJavascript(tzScript, null)
                 }
@@ -2237,15 +2286,14 @@ class AccountWebActivity : AppCompatActivity() {
                     LegacyCookieVault.activeUuid(applicationContext) == spec.uuid
                 }
                 val uri = Uri.parse(url)
-                if (!boundOk ||
-                    !AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts)
-                ) {
+                if (!boundOk) {
                     destroyPopupWebView()
                     return
                 }
                 val host = uri.host ?: ""
-                popupDomainLabel.text = AccountSessionLanguage.text("认证域名 · $host", "Domain masuk · $host")
+                popupDomainLabel.text = host
                 popupOverlayRoot.visibility = View.VISIBLE
+                view.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
                 view.visibility = View.VISIBLE
                 view.isFocusable = true
                 view.isFocusableInTouchMode = true
@@ -2253,7 +2301,9 @@ class AccountWebActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                if (view === popupWebView && textSelectMode) {
+                if (view === popupWebView) {
+                    setPageLoading(false)
+                    updateNavButtons()
                     view.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
                 }
             }
@@ -2265,6 +2315,55 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         popup.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                setPageProgress(view, newProgress)
+            }
+
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message?,
+            ): Boolean {
+                if (resultMsg == null) return false
+                return createBoundAuthPopup(spec, resultMsg)
+            }
+
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (view == null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                hideFullscreenCustomView()
+                customView = view
+                customViewCallback = callback
+                fullscreenContainer.removeAllViews()
+                fullscreenContainer.addView(
+                    view,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    ),
+                )
+                fullscreenContainer.visibility = View.VISIBLE
+            }
+
+            override fun onHideCustomView() {
+                hideFullscreenCustomView()
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView,
+                filePathCallback: ValueCallback<Array<Uri>>,
+                fileChooserParams: FileChooserParams?,
+            ): Boolean {
+                if (webView !== popupWebView) {
+                    filePathCallback.onReceiveValue(null)
+                    return true
+                }
+                return showFileChooser(filePathCallback, fileChooserParams)
+            }
+
             override fun onCloseWindow(window: WebView?) {
                 if (window === popupWebView) destroyPopupWebView()
             }
@@ -2282,8 +2381,16 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         popupWebView = popup
-        popupDomainLabel.text = ""
-        popupOverlayRoot.visibility = View.GONE
+        if (initialUrl != null) {
+            // Klik link luar: overlay tampil seketika sebagai umpan balik,
+            // label domain tujuan, progres berjalan.
+            popupDomainLabel.text = Uri.parse(initialUrl).host ?: initialUrl
+            popupOverlayRoot.visibility = View.VISIBLE
+            setPageLoading(true)
+        } else {
+            popupDomainLabel.text = ""
+            popupOverlayRoot.visibility = View.GONE
+        }
         popupWebContainer.removeAllViews()
         popupWebContainer.addView(
             popup,
@@ -2293,12 +2400,16 @@ class AccountWebActivity : AppCompatActivity() {
             ),
         )
 
-        val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
-            destroyPopupWebView()
-            return false
+        if (resultMsg != null) {
+            val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
+                destroyPopupWebView()
+                return false
+            }
+            transport.webView = popup
+            resultMsg.sendToTarget()
+        } else if (!initialUrl.isNullOrBlank()) {
+            popup.loadUrl(initialUrl)
         }
-        transport.webView = popup
-        resultMsg.sendToTarget()
         return true
     }
 
@@ -2314,6 +2425,8 @@ class AccountWebActivity : AppCompatActivity() {
         wv.isFocusable = true
         wv.isFocusableInTouchMode = true
         mainInputEnabled = true
+        wv.evaluateJavascript(TEXT_SELECT_ENABLE_SCRIPT, null)
+        updateNavButtons()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) startIdentityProbeLoop(spec)
     }
 
@@ -2402,7 +2515,7 @@ class AccountWebActivity : AppCompatActivity() {
                         }
                     }
                 }
-                uiHandler.postDelayed(this, 4500L)
+                uiHandler.postDelayed(this, 15000L)
             }
         }
         identityProbeRunnable = task
@@ -2450,6 +2563,40 @@ class AccountWebActivity : AppCompatActivity() {
         finish()
     }
 
+    // Pemilih file yang sama untuk halaman utama dan popup, supaya
+    // tombol unggah di popup (login/lampiran) ikut berfungsi.
+    private fun showFileChooser(
+        filePathCallback: ValueCallback<Array<Uri>>,
+        fileChooserParams: WebChromeClient.FileChooserParams?,
+    ): Boolean {
+        cancelPendingFileChooser()
+        pendingFilePathCallback = filePathCallback
+        val allowMultiple =
+            fileChooserParams?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+        val primaryIntent = runCatching {
+            fileChooserParams?.createIntent()?.apply {
+                if (allowMultiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                if (type.isNullOrBlank()) type = "*/*"
+            }
+        }.getOrNull()
+        if (primaryIntent != null &&
+            runCatching { fileChooserLauncher.launch(primaryIntent) }.isSuccess
+        ) {
+            return true
+        }
+        val fallbackIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            if (allowMultiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        if (runCatching { fileChooserLauncher.launch(fallbackIntent) }.isSuccess) {
+            return true
+        }
+        cancelPendingFileChooser()
+        Toast.makeText(this, "Pemilih file tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+        return false
+    }
+
     private fun cancelPendingFileChooser() {
         pendingFilePathCallback?.onReceiveValue(null)
         pendingFilePathCallback = null
@@ -2477,6 +2624,7 @@ class AccountWebActivity : AppCompatActivity() {
         val popup = popupWebView
         popupWebView = null
         popupInputEnabled = false
+        setPageLoading(false)
         popupOverlayRoot.visibility = View.GONE
         popupDomainLabel.text = ""
         popupWebContainer.removeAllViews()
@@ -2544,12 +2692,16 @@ class AccountWebActivity : AppCompatActivity() {
                 domStorageEnabled = true
                 databaseEnabled = true
                 setSupportMultipleWindows(supportMultipleWindows)
-                javaScriptCanOpenWindowsAutomatically = false
+                javaScriptCanOpenWindowsAutomatically = true
                 allowFileAccess = false
                 allowContentAccess = false
                 mediaPlaybackRequiresUserGesture = false
                 useWideViewPort = true
                 loadWithOverviewMode = true
+                setSupportZoom(true)
+                builtInZoomControls = true
+                displayZoomControls = false
+                textZoom = 100
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 val cleanUa = sanitizeAndroidUserAgent(userAgentString)
                 if (cleanUa != userAgentString) {
@@ -2578,6 +2730,9 @@ class AccountWebActivity : AppCompatActivity() {
                 runCatching {
                     WebViewCompat.addDocumentStartJavaScript(wv, BLOB_DOWNLOAD_INIT_SCRIPT, setOf("*"))
                 }
+                runCatching {
+                    WebViewCompat.addDocumentStartJavaScript(wv, TEXT_SELECT_ENABLE_SCRIPT, setOf("*"))
+                }
             }
             spec.timezoneInitScript?.takeIf { it.isNotBlank() }?.let { tzScript ->
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -2589,6 +2744,14 @@ class AccountWebActivity : AppCompatActivity() {
                         )
                     }
                 }
+            }
+        }
+        wv.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        wv.isVerticalScrollBarEnabled = false
+        wv.isHorizontalScrollBarEnabled = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
             }
         }
         wv.addJavascriptInterface(blobBridge, ANDROID_DOWNLOAD_BRIDGE_NAME)
@@ -2611,7 +2774,13 @@ class AccountWebActivity : AppCompatActivity() {
                 return@setOnLongClickListener false
             }
             AlertDialog.Builder(this)
-                .setItems(arrayOf(AccountSessionLanguage.text("保存图片", "Simpan gambar"))) { _, _ ->
+                .setItems(arrayOf("Simpan gambar", "Salin alamat gambar")) { _, which ->
+                    if (which == 1) {
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Kage Bunshin", extra))
+                        Toast.makeText(this, "Alamat gambar tersalin", Toast.LENGTH_SHORT).show()
+                        return@setItems
+                    }
                     if (currentSpec !== spec || isFinishing || isDestroyed) return@setItems
                     val ua = runCatching { wv.settings.userAgentString }.getOrNull()
                     handleDownloadRequest(wv, spec, extra, ua, null, null, isPopup)
@@ -2686,6 +2855,50 @@ class AccountWebActivity : AppCompatActivity() {
         return true
     }
 
+    // Tautan mailto:/tel:/intent:/market: dan sejenisnya dibuka ke
+    // aplikasi Android yang sesuai. Dulu semua skema ini diblokir
+    // diam-diam sehingga klik terasa tidak berfungsi.
+    private fun openExternalScheme(uri: Uri) {
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme in setOf("file", "content", "javascript", "view-source")) {
+            Toast.makeText(this, "Tautan ini tidak bisa dibuka di clone", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val intent = if (scheme == "intent") {
+                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    component = null
+                    selector = null
+                }
+            } else {
+                Intent(Intent.ACTION_VIEW, uri)
+            }
+            startActivity(intent)
+        } catch (ignored: ActivityNotFoundException) {
+            val fallback = if (scheme == "intent") {
+                runCatching {
+                    Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+                        .getStringExtra("browser_fallback_url")
+                }.getOrNull()
+            } else {
+                null
+            }
+            val spec = currentSpec
+            if (!fallback.isNullOrBlank() && spec != null) {
+                createBoundAuthPopup(spec, null, fallback)
+            } else {
+                Toast.makeText(
+                    this,
+                    "Tidak ada aplikasi untuk membuka tautan ini",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        } catch (ignored: Throwable) {
+            Toast.makeText(this, "Tautan ini tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun decideMainFrameOverride(
         view: WebView,
         spec: AndroidAccountSessionSpec,
@@ -2726,8 +2939,11 @@ class AccountWebActivity : AppCompatActivity() {
         val allowed = AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts)
         val downloadHint = shouldInterceptUrlAsDownload(uri, checkExtension = request.isRedirect || !allowed || isPopup)
         val sourceUrl = if (isPopup && popupOverlayRoot.visibility != View.VISIBLE) mainWebView?.url else view.url
+        // Probe unduhan HANYA untuk redirect ke domain luar (pola tautan
+        // unduhan CDN). Klik pengguna ke halaman luar bukan unduhan:
+        // dulu semua klik luar dicegat probe sehingga link terasa mati.
         val probeAttachment = !allowed && !downloadHint && uri.scheme.equals("https", ignoreCase = true) &&
-            request.method == "GET" && (request.hasGesture() || request.isRedirect || isPopup) &&
+            request.method == "GET" && request.isRedirect &&
             AccountSessionCoordinator.hostMatchesAllowed(sourceUrl?.let(Uri::parse), spec.allowedHosts)
         if (downloadHint || probeAttachment) {
             handleDownloadRequest(
@@ -2742,10 +2958,15 @@ class AccountWebActivity : AppCompatActivity() {
             )
             return true
         }
-        if (!allowed && isPopup) {
-            destroyPopupWebView()
+        if (!allowed && !isPopup) {
+            // Halaman luar dibuka di popup dengan profil cookie dan
+            // proxy clone yang sama, label domain tampil di atasnya.
+            // Halaman utama tetap terkunci ke domain akun.
+            createBoundAuthPopup(spec, null, raw)
+            return true
         }
-        return !allowed
+        // Di popup, navigasi domain mana pun boleh (seprofil+proxy).
+        return false
     }
 
     private fun handleDownloadRequest(
@@ -2809,9 +3030,16 @@ class AccountWebActivity : AppCompatActivity() {
                 )
             }
         }
-        if (hiddenPopup && (!url.startsWith("blob:", ignoreCase = true) || mainWebView != null)) {
+        if (isPopup && (hiddenPopup || view.url.isNullOrBlank() || view.url == "about:blank") &&
+            (!url.startsWith("blob:", ignoreCase = true) || mainWebView != null)
+        ) {
             uiHandler.post {
-                if (view === popupWebView && popupOverlayRoot.visibility != View.VISIBLE) destroyPopupWebView()
+                if (view === popupWebView &&
+                    (popupOverlayRoot.visibility != View.VISIBLE ||
+                        view.url.isNullOrBlank() || view.url == "about:blank")
+                ) {
+                    destroyPopupWebView()
+                }
             }
         }
     }
