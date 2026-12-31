@@ -211,17 +211,64 @@ class AccountWebActivity : AppCompatActivity() {
                       style.id = '__kage_select_text';
                       (document.head || document.documentElement).appendChild(style);
                     }
-                    const css = '*, *::before, *::after { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }';
+                    const css = '*:not(canvas):not(video):not(img):not(svg):not(iframe), *::before, *::after { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }' +
+                      ' canvas, video, img, svg, iframe { -webkit-user-select: none !important; user-select: none !important; }';
                     if (style.textContent !== css) style.textContent = css;
                     if (!window.__kageSelectTextHandler) {
                       window.__kageSelectTextHandler = (ev) => {
                         if (!window.__kageSelectTextOn) return;
+                        // Gambar browser kendali (canvas/video) jangan
+                        // diganggu: geser/tekan lama di sana milik situs.
+                        const t = ev.target;
+                        if (t && t.closest && t.closest('canvas,video,img,svg,iframe')) return;
                         ev.preventDefault();
                         ev.stopPropagation();
                       };
                     }
                     document.removeEventListener('contextmenu', window.__kageSelectTextHandler, true);
                     document.addEventListener('contextmenu', window.__kageSelectTextHandler, true);
+                    // Buka cubit zoom: banyak situs mengunci
+                    // user-scalable=no sehingga browser tidak bisa
+                    // digeser/diperbesar di HP.
+                    let meta = document.querySelector('meta[name="viewport"]');
+                    if (!meta) {
+                      meta = document.createElement('meta');
+                      meta.name = 'viewport';
+                      (document.head || document.documentElement).appendChild(meta);
+                    }
+                    const want = 'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes';
+                    if (meta.getAttribute('content') !== want) meta.setAttribute('content', want);
+                    // Pas-kan gambar browser kendali ke ruang di atas
+                    // keyboard supaya kolom di dalamnya (mis. sandi)
+                    // kelihatan saat mengetik, lalu kembalikan.
+                    if (!window.__kageFitStream) {
+                      window.__kageFitStream = (on) => {
+                        try {
+                          let best = null, bestArea = 0;
+                          document.querySelectorAll('canvas,video').forEach((el) => {
+                            const r = el.getBoundingClientRect();
+                            const area = r.width * r.height;
+                            if (r.width > window.innerWidth * 0.5 && area > bestArea) {
+                              best = el; bestArea = area;
+                            }
+                          });
+                          if (!best) return;
+                          if (on) {
+                            if (best.dataset.kageOrigStyle === undefined) {
+                              best.dataset.kageOrigStyle = best.getAttribute('style') || '';
+                            }
+                            const top = Math.max(0, best.getBoundingClientRect().top);
+                            const avail = Math.max(160, window.innerHeight - top - 8);
+                            best.style.maxHeight = avail + 'px';
+                            best.style.objectFit = 'contain';
+                            best.scrollIntoView({ block: 'end', behavior: 'auto' });
+                          } else if (best.dataset.kageOrigStyle !== undefined) {
+                            best.setAttribute('style', best.dataset.kageOrigStyle);
+                            delete best.dataset.kageOrigStyle;
+                          }
+                        } catch (_) {}
+                      };
+                    }
                   } catch (_) {}
                 };
                 apply();
@@ -1787,6 +1834,17 @@ class AccountWebActivity : AppCompatActivity() {
             bannerLp.rightMargin = sysBars.right + dp(10)
             downloadBannerRoot.layoutParams = bannerLp
             applyBottomInset(ime.bottom)
+            if (ime.bottom != lastImeBottom) {
+                val fitTarget = popupWebView ?: mainWebView
+                val fitOn = ime.bottom > 0
+                fitTarget?.postDelayed({
+                    fitTarget.evaluateJavascript(
+                        "window.__kageFitStream && window.__kageFitStream(" +
+                            (if (fitOn) "true" else "false") + ")",
+                        null,
+                    )
+                }, 140)
+            }
             if (ime.bottom > 0 && ime.bottom != lastImeBottom) {
                 // Keyboard terbuka/berubah tinggi: sesudah WebView
                 // menyusut, geser kolom aktif hanya bila masih tertutup.
